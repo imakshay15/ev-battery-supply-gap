@@ -1,0 +1,14 @@
+supplier_id,product_id,supplier_name,country,origin_city,destination_port,contract_lead_time_days,monthly_capacity_units,unit_cost_inr,declared_reliability,is_preferred,provenance,orders_received,avg_lead_time_days,lead_time_std_days,on_time_rate,units_received,last_received_date,open_order_units,open_orders,spare_monthly_capacity_units,as_of_date
+SUP004,BAT001,Eastgate Cell Packs (fictional),China,Ningbo,JNPT,25,60000,38000.0,0.9,True,synthetic_demo,23,24.304347826086957,2.285026011562622,0.9130434782608695,316830,2026-10-09,15000,1,45000,2026-11-27
+SUP005,BAT001,Pearl Delta Energy (fictional),China,Shenzhen,JNPT,28,30000,37000.0,0.86,False,synthetic_demo,23,27.91304347826087,2.7619664186994948,0.7391304347826086,169590,2026-10-13,0,0,30000,2026-11-27
+SUP001,BMS001,VoltLogic Electronics (fictional),China,Shenzhen,JNPT,18,50000,4500.0,0.91,True,synthetic_demo,24,18.333333333333332,2.729336066210762,0.7916666666666666,303270,2026-10-30,5000,1,45000,2026-11-27
+SUP002,BMS001,Kaveri Embedded Systems (fictional),India,Bengaluru,,11,12000,5200.0,0.89,False,synthetic_demo,24,10.458333333333334,1.6145847942957394,0.875,69180,2026-11-03,0,0,12000,2026-11-27
+SUP003,BMS001,HanRiver Controls (fictional),South Korea,Busan,JNPT,22,20000,4900.0,0.94,False,synthetic_demo,23,21.304347826086957,2.0545909260769615,0.9130434782608695,111370,2026-10-20,0,0,20000,2026-11-27
+SUP010,CEL001,Hanbit Cell Co (fictional),South Korea,Ulsan,Chennai,25,60000,7400.0,0.93,True,synthetic_demo,23,24.73913043478261,2.831918580370877,0.8695652173913043,338360,2026-10-30,20000,1,40000,2026-11-27
+SUP011,CEL001,Seto Battery Works (fictional),Japan,Osaka,Chennai,30,25000,8100.0,0.96,False,synthetic_demo,21,28.904761904761905,0.889087279447968,1.0,144000,2026-10-12,0,0,25000,2026-11-27
+SUP012,CEL001,Lingnan Cells (fictional),China,Huizhou,Chennai,22,40000,6900.0,0.85,False,synthetic_demo,22,23.045454545454547,3.484349672563396,0.7272727272727273,220220,2026-10-19,0,0,40000,2026-11-27
+SUP013,CHG001,Deccan Power Electronics (fictional),India,Pune,,8,10000,5100.0,0.93,True,synthetic_demo,23,7.217391304347826,1.4446302370292303,0.9565217391304348,56120,2026-10-09,3000,1,7000,2026-11-27
+SUP006,MCU001,Coromandel Drives (fictional),India,Chennai,,7,20000,6200.0,0.95,True,synthetic_demo,24,6.666666666666667,2.277807234403616,0.9166666666666666,122390,2026-10-16,4000,1,16000,2026-11-27
+SUP007,MCU001,Formosa Motion (fictional),Taiwan,Taichung,Chennai,21,15000,5800.0,0.92,False,synthetic_demo,23,20.73913043478261,2.0718325508054636,0.8695652173913043,81830,2026-10-09,0,0,15000,2026-11-27
+SUP008,MTR001,Changjiang Motors (fictional),China,Changzhou,Chennai,24,25000,9800.0,0.84,True,synthetic_demo,22,25.0,3.6384193323605842,0.7727272727272727,142150,2026-10-09,9000,1,16000,2026-11-27
+SUP009,MTR001,Sahyadri E-Motors (fictional),India,Pune,,10,6000,11200.0,0.9,False,synthetic_demo,24,9.875,2.4013130466113926,0.875,36040,2026-11-02,0,0,6000,2026-11-27

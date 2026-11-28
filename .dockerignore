@@ -1,7 +1,14 @@
 .env
+*.env
 .git
+.venv
+venv
 lake
 output
-**/__pycache__
 infra
 tests
+docs
+evidence
+**/__pycache__
+**/*.pyc
+data/events

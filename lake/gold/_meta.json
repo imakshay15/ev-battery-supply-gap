@@ -1,5 +1,5 @@
 {
-  "built_at_utc": "2026-11-27T07:01:33+00:00",
+  "built_at_utc": "2026-11-28T11:21:46+00:00",
   "data_as_of": {
     "tradestat_last_month": "2026-09",
     "tradestat_report_generated_on": "2026-11-19",
@@ -11,7 +11,8 @@
       2024,
       2025,
       2026
-    ]
+    ],
+    "oem_as_of": "2026-11-27"
   },
   "commodity_label": "ACCUMULATORS AND BATTERIES",
   "tables": {
@@ -23,5 +24,20 @@
     "gold_import_concentration_year": 6,
     "gold_import_like_for_like": 6,
     "gold_import_monthly_total": 69
+  },
+  "product_tables": {
+    "gold_product_daily_demand": 4362,
+    "gold_demand_forecast": 6,
+    "gold_demand_forecast_backtest": 18,
+    "gold_inventory_coverage": 5,
+    "gold_supplier_performance": 13,
+    "gold_trade_dependency_by_country": 78,
+    "gold_product_trade_map": 6,
+    "gold_disruption_events": 0,
+    "gold_disruption_features": 6,
+    "gold_port_features": 3,
+    "gold_weather_features": 5,
+    "gold_inbound_shipments": 6,
+    "gold_product_supply_risk": 6
   }
 }

@@ -107,7 +107,8 @@ def test_terraform_no_allow_statement_uses_wildcard_actions():
 def test_terraform_bucket_is_locked_down():
     text = _tf_text()
     for needle in ("block_public_acls       = true", "restrict_public_buckets = true", 'status = "Enabled"',
-                   "AES256", "aws:SecureTransport", 'http_tokens   = "required"', "encrypted   = true"):
+                   "AES256", "aws:SecureTransport", "s3:TlsVersion", 'http_tokens                 = "required"',
+                   "encrypted             = true", 'object_ownership = "BucketOwnerEnforced"'):
         assert needle in text, needle
 
 

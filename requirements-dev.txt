@@ -1,3 +1,6 @@
 -r requirements.txt
+-r requirements-streaming.txt
 pytest>=8
 python-hcl2>=4
+moto[s3,glue,ssm,athena]>=5
+shellcheck-py>=0.10

@@ -1,0 +1,7 @@
+po_id,supplier_id,product_id,location,order_date,promised_date,eta_date,received_date,quantity_units,status,destination_port,provenance,latest_delay_hours,latest_status,eta_days,port_delay_days,as_of_date
+PO00301,SUP004,BAT001,Pune,2026-11-14,2026-12-09,2026-12-09,,15000,in_transit,JNPT,synthetic_demo,39.8,Delayed,12,2.0,2026-11-27
+PO00300,SUP001,BMS001,Pune,2026-11-19,2026-12-07,2026-12-07,,5000,in_transit,JNPT,synthetic_demo,39.8,Delayed,10,2.0,2026-11-27
+PO00304,SUP010,CEL001,Chennai,2026-11-30,2026-12-25,2026-12-25,,20000,in_transit,Chennai,synthetic_demo,87.5,Disrupted,28,4.0,2026-11-27
+PO00305,SUP013,CHG001,Pune,2026-11-25,2026-12-03,2026-12-03,,3000,in_transit,,synthetic_demo,,,6,0.0,2026-11-27
+PO00302,SUP006,MCU001,Chennai,2026-11-25,2026-12-02,2026-12-02,,4000,in_transit,,synthetic_demo,,,5,0.0,2026-11-27
+PO00303,SUP008,MTR001,Bengaluru,2026-11-23,2026-12-17,2027-01-04,,9000,delayed,Chennai,synthetic_demo,87.5,Disrupted,38,4.0,2026-11-27

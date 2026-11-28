@@ -1,0 +1,7 @@
+product_id,location,as_of_date,horizon_days,model,forecast_units,daily_rate,best_mean_wape,last_observed_date,status,provenance
+BAT001,Pune,2026-11-27,30,weekday_mean_8w,17395.0,579.8333333333334,0.09105788554302663,2026-11-27,ok,synthetic_demo
+BMS001,Pune,2026-11-27,30,weekday_mean_8w,18361.0,612.0416666666666,0.08805956731391054,2026-11-27,ok,synthetic_demo
+CEL001,Chennai,2026-11-27,30,weekday_mean_8w,33362.0,1112.075,0.11847555731842394,2026-11-27,ok,synthetic_demo
+CHG001,Pune,2026-11-27,30,weekday_mean_8w,5967.0,198.89166666666668,0.09963235083329544,2026-11-27,ok,synthetic_demo
+MCU001,Chennai,2026-11-27,30,weekday_mean_8w,8857.0,295.225,0.0849044637215016,2026-11-27,ok,synthetic_demo
+MTR001,Bengaluru,2026-11-27,30,weekday_mean_8w,8450.0,281.6666666666667,0.09628850420182444,2026-11-27,ok,synthetic_demo

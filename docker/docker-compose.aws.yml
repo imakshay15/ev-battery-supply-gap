@@ -1,0 +1,44 @@
+# EC2 override, added by scripts/ec2/evsg-stack.sh. Settings come from /etc/evsg/evsg.env (written by
+# Terraform user data: bucket, region, crawler, log group and the NAME of the MCP token parameter;
+# no secret values). Credentials: the instance role through IMDSv2 (hop limit 2 for containers).
+x-aws-logging: &aws-logging
+  driver: awslogs
+  options:
+    awslogs-region: ${AWS_REGION}
+    awslogs-group: ${APP_LOG_GROUP}
+    awslogs-create-group: "false"
+    tag: "{{.Name}}"
+
+x-aws-env: &aws-env
+  AWS_REGION: ${AWS_REGION}
+  AWS_DEFAULT_REGION: ${AWS_REGION}
+  LAKE_BUCKET: ${LAKE_BUCKET}
+  GLUE_CRAWLER: ${GLUE_CRAWLER}
+
+services:
+  kafka:
+    logging: *aws-logging
+  kafka-init:
+    logging: *aws-logging
+  news-poller:
+    logging: *aws-logging
+  news-consumer:
+    logging: *aws-logging
+    environment:
+      <<: *aws-env
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+      KAFKA_TOPIC: "news.events"
+  pipeline:
+    logging: *aws-logging
+    environment:
+      <<: *aws-env
+      EVSG_SPARK_DRIVER_MEMORY: "2g"
+  dashboard:
+    logging: *aws-logging
+    environment:
+      <<: *aws-env
+  mcp:
+    logging: *aws-logging
+    environment:
+      <<: *aws-env
+      EVSG_MCP_TOKEN_PARAM: ${EVSG_MCP_TOKEN_PARAM}

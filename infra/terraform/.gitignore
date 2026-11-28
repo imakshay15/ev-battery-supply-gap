@@ -2,6 +2,9 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
-ingest.zip
+tfplan
+build/
 terraform.tfvars
 crash.log
+.terraform.lock.hcl.bak
+.terraform.lock.hcl

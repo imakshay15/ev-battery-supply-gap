@@ -1,0 +1,3 @@
+# Exact versions tested in the build environment (Python 3.12).
+confluent-kafka==2.16.2
+boto3==1.44.13

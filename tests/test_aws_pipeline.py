@@ -58,7 +58,8 @@ def test_s3_bronze_to_gold_and_crawler(aws, tmp_path):
     lake, out = tmp_path / "lake", tmp_path / "out"
     r = aws_pipeline.run("lake", "run-1", lake, out, "gold-crawler", s3=s3, glue=glue)
     assert r["status"] == "success", r
-    assert r["crawler"] == "started" and glue.get_crawler(Name="gold-crawler")["Crawler"]["State"] == "RUNNING"
+    assert r["crawler"] == "started" and r["crawler_reason"] == "first publish"
+    assert glue.get_crawler(Name="gold-crawler")["Crawler"]["State"] == "RUNNING"
     gold = _keys(s3, "gold/")
     tables = {k.split("/")[1] for k in gold}
     assert {"gold_product_supply_risk", "gold_import_concentration_year", "gold_disruption_events"} <= tables
@@ -98,3 +99,22 @@ def test_no_public_load_is_reported_clearly(aws, tmp_path):
     s3, glue = aws
     r = aws_pipeline.run("lake", "run-0", tmp_path / "lake", tmp_path / "out", None, s3=s3, glue=glue)
     assert r["status"] == "error" and "public_files" in r["reason"]
+
+
+def test_crawler_runs_only_when_the_gold_schema_changes(aws, tmp_path):
+    from evsg import aws_pipeline
+    s3, glue = aws
+    gold = tmp_path / "gold" / "gold_x"
+    gold.mkdir(parents=True)
+    import pandas as pd
+    pd.DataFrame({"a": [1]}).to_parquet(gold / "part-0.parquet")
+    need, why, schema = aws_pipeline.catalog_needs_refresh(s3, glue, "lake", "gold-crawler", tmp_path / "gold")
+    assert need and why == "first publish"
+    s3.put_object(Bucket="lake", Key="metadata/gold/_schema.json", Body=json.dumps(schema).encode())
+    need, why, _ = aws_pipeline.catalog_needs_refresh(s3, glue, "lake", "gold-crawler", tmp_path / "gold")
+    assert need and "catalog missing" in why                       # schema same, but the table is not in Glue yet
+    glue.create_table(DatabaseName="evsg_gold", TableInput={"Name": "gold_x"})
+    need, why, _ = aws_pipeline.catalog_needs_refresh(s3, glue, "lake", "gold-crawler", tmp_path / "gold")
+    assert not need and why == "schema unchanged and catalog complete"
+    pd.DataFrame({"a": [1], "b": ["new column"]}).to_parquet(gold / "part-0.parquet")
+    assert aws_pipeline.catalog_needs_refresh(s3, glue, "lake", "gold-crawler", tmp_path / "gold")[1] == "schema changed"

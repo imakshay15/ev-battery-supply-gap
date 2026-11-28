@@ -1,7 +1,14 @@
-# Copy to terraform.tfvars and edit. Never commit terraform.tfvars.
-aws_region   = "ap-southeast-2"
+# Copy to terraform.tfvars and edit. terraform.tfvars is git-ignored. Never put access keys here:
+# sign in with `aws sso login --profile <name>` (or `aws login`) and set aws_profile.
+aws_region   = "ap-south-1"
 aws_profile  = "your-profile-name"
 budget_email = "you@example.com"
 
-# Optional: open the dashboard only to your own IP (use your real public IP).
+# Cost controls (see docs/DEPLOYMENT.md, "Cost")
+# instance_type      = "t3a.large"            # 2 vCPU / 8 GiB; smaller hosts cannot run Kafka + Spark together
+# monthly_budget_usd = 25                     # alerts only, not a cap
+# auto_stop_schedule = "cron(0 23 * * ? *)"   # stop the host every night (IST); "" disables
+# enable_streaming   = true                   # false = no Kafka services on the host
+
+# Exception only: open the dashboard port to ONE address. Prefer the SSM port-forward instead.
 # allowed_cidrs = ["203.0.113.10/32"]

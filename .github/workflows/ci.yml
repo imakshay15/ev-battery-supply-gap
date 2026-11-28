@@ -9,7 +9,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
-      - run: pip install -r requirements-dev.txt
+      - run: pip install -r requirements-dev.lock.txt
       - run: pytest -q
   terraform:
     runs-on: ubuntu-latest
@@ -19,3 +19,12 @@ jobs:
       - run: terraform -chdir=infra/terraform fmt -check -recursive
       - run: terraform -chdir=infra/terraform init -backend=false
       - run: terraform -chdir=infra/terraform validate
+      - uses: terraform-linters/setup-tflint@v4
+      - run: cd infra/terraform && tflint --init && tflint
+      - run: pip install checkov && checkov -d infra/terraform --framework terraform --quiet --compact
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: COMPOSE_PROFILES=streaming,mcp,jobs docker compose -f docker/docker-compose.yml config --quiet
+      - run: docker compose -f docker/docker-compose.yml build

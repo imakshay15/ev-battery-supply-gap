@@ -1,0 +1,7 @@
+location,events_7d,events_30d,high_severity_30d,weighted_events,provenance,disruption_score,data_quality,as_of_date,lookback_days
+Bengaluru,0,0,0,0.0,,,no_data,2026-11-27,30
+Chennai,0,0,0,0.0,,,no_data,2026-11-27,30
+JNPT,0,0,0,0.0,,,no_data,2026-11-27,30
+Mumbai,0,0,0,0.0,,,no_data,2026-11-27,30
+Mundra,0,0,0,0.0,,,no_data,2026-11-27,30
+Pune,0,0,0,0.0,,,no_data,2026-11-27,30

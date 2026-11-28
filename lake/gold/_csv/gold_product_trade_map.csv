@@ -1,0 +1,7 @@
+product_id,hs_code,top_supplier_country,supplier_country_share,supplier_countries,trade_data_source,trade_year,trade_top_country,trade_top_share,trade_hhi,trade_months_available,import_concentration,import_concentration_source
+BAT001,850760,China,1.0,1,"TradeStat HS 8507 (accumulators and batteries), real",2026.0,CHINA P RP,0.8314356439704005,6956.64922449338,9.0,0.8314356439704005,trade_real
+BMS001,,China,0.6097560975609756,3,,,,,,,0.6097560975609756,supplier_capacity_synthetic
+CEL001,850760,South Korea,0.48,3,"TradeStat HS 8507 (accumulators and batteries), real",2026.0,CHINA P RP,0.8314356439704005,6956.64922449338,9.0,0.8314356439704005,trade_real
+CHG001,,India,1.0,1,,,,,,,1.0,supplier_capacity_synthetic
+MCU001,,India,0.5714285714285714,2,,,,,,,0.5714285714285714,supplier_capacity_synthetic
+MTR001,,China,0.8064516129032258,2,,,,,,,0.8064516129032258,supplier_capacity_synthetic

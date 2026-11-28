@@ -1,0 +1,4 @@
+port,latest_date,latest_delay_hours,latest_congestion,latest_status,latest_weather_condition,provenance,avg_delay_hours_7d,max_delay_hours_7d,as_of_date,snapshot_age_days
+Chennai,2026-11-27,87.5,High,Disrupted,Cyclone warning,synthetic_demo,81.24285714285715,100.0,2026-11-27,0
+JNPT,2026-11-27,39.8,High,Delayed,Clear,synthetic_demo,37.214285714285715,40.8,2026-11-27,0
+Mundra,2026-11-27,19.5,Medium,Normal,Clear,synthetic_demo,9.657142857142857,19.5,2026-11-27,0

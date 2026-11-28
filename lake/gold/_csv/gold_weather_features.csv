@@ -1,0 +1,6 @@
+location,max_rainfall_mm_next7d,flood_alert_next7d,cyclone_alert_next7d,days_available_next7d,provenance,rainfall_mm_last7d,weather_severity_next7d,weather_severity_last7d,as_of_date
+Bengaluru,3.6,0,0,8,synthetic_demo,11.5,Low,Low,2026-11-27
+Chennai,182.5,1,1,8,synthetic_demo,817.1,High,High,2026-11-27
+JNPT,3.6,0,0,8,synthetic_demo,8.4,Low,Low,2026-11-27
+Mundra,14.9,0,0,8,synthetic_demo,25.2,Low,Low,2026-11-27
+Pune,83.0,0,0,8,synthetic_demo,43.1,Medium,Low,2026-11-27

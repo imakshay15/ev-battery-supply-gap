@@ -1,9 +1,30 @@
-# Run from the project root:  docker compose -f docker/docker-compose.yml up
-# Order: kafka (broker) -> pipeline (builds gold tables, then exits) -> dashboard
+# Run from the project root.
+#   Local demo:   docker compose -f docker/docker-compose.yml up -d dashboard
+#                 docker compose -f docker/docker-compose.yml --profile jobs run --rm pipeline
+#   With Kafka:   COMPOSE_PROFILES=streaming docker compose -f docker/docker-compose.yml up -d
+#   MCP (HTTP):   EVSG_MCP_TOKEN=$(openssl rand -hex 32) COMPOSE_PROFILES=mcp docker compose -f docker/docker-compose.yml up -d mcp
+# On EC2 the host scripts add docker-compose.aws.yml (S3, CloudWatch logs, Parameter Store token).
+#
+# Every published port is bound to 127.0.0.1: nothing is reachable from outside the host. Reach the
+# dashboard and MCP through an SSM port-forward (see docs/DEPLOYMENT.md).
+# One Kafka broker, replication factor 1: a development/portfolio setup, not high availability.
+
+x-app: &app
+  image: evsg:local
+  build: { context: .., dockerfile: docker/Dockerfile }
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+  volumes:
+    - ${EVSG_DATA_ROOT:-..}/lake:/app/lake
+    - ${EVSG_DATA_ROOT:-..}/output:/app/output
+
 services:
   kafka:
-    image: apache/kafka:3.9.0
-    container_name: evsg-kafka
+    image: apache/kafka:3.9.1
+    profiles: ["streaming"]
+    restart: unless-stopped
+    logging: *logging
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -16,37 +37,94 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"           # topics are created explicitly by kafka-init
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    mem_limit: 1g
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
       interval: 15s
       timeout: 10s
       retries: 10
+      start_period: 30s
 
-  pipeline:
-    build: { context: .., dockerfile: docker/Dockerfile }
-    image: evsg:1.0.0
-    volumes: ["../lake:/app/lake", "../output:/app/output"]
-    command: ["python", "-m", "evsg.pipeline", "all"]
-    restart: "no"
-
-  dashboard:
-    image: evsg:1.0.0
-    depends_on:
-      pipeline: { condition: service_completed_successfully }
-    volumes: ["../lake:/app/lake", "../output:/app/output"]
-    ports: ["8501:8501"]
-    command: ["streamlit", "run", "src/evsg/dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-
-  producer:
-    image: evsg:1.0.0
+  kafka-init:
+    <<: *app
     profiles: ["streaming"]
     depends_on:
       kafka: { condition: service_healthy }
     environment: { KAFKA_BOOTSTRAP_SERVERS: "kafka:9092", KAFKA_TOPIC: "news.events", KAFKA_PARTITIONS: "3" }
-    command: ["python", "-m", "evsg.streaming.cli", "produce", "--file", "data/samples/news_SYNTHETIC_demo.jsonl", "--source", "demo"]
+    command: ["python", "-m", "evsg.streaming.cli", "create-topic"]
     restart: "no"
+
+  news-poller:
+    <<: *app
+    profiles: ["streaming"]
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+    environment: { KAFKA_BOOTSTRAP_SERVERS: "kafka:9092", KAFKA_TOPIC: "news.events" }
+    command: ["python", "-m", "evsg.streaming.cli", "poll-gdelt", "--interval", "900"]
+    restart: unless-stopped
+    mem_limit: 256m
+
+  news-consumer:
+    <<: *app
+    profiles: ["streaming"]
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+      KAFKA_TOPIC: "news.events"
+      LAKE_BUCKET: ${LAKE_BUCKET:-}
+    # Without LAKE_BUCKET (local run) the batches go to ./lake/landing, laid out like the bucket.
+    command: ["sh", "-c", "if [ -n \"$$LAKE_BUCKET\" ]; then exec python -m evsg.streaming.cli consume-s3; else exec python -m evsg.streaming.cli consume-s3 --local-dir /app/lake/landing; fi"]
+    restart: unless-stopped
+    stop_grace_period: 90s       # SIGTERM -> flush the open batch, commit, exit
+    mem_limit: 256m
+
+  pipeline:
+    <<: *app
+    profiles: ["jobs"]
+    environment:
+      LAKE_BUCKET: ${LAKE_BUCKET:-}
+      GLUE_CRAWLER: ${GLUE_CRAWLER:-}
+      EVSG_SPARK_DRIVER_MEMORY: "2g"
+    command: ["python", "-m", "evsg.pipeline", "all"]
+    restart: "no"
+    mem_limit: 3g
+
+  dashboard:
+    <<: *app
+    ports: ["${DASHBOARD_BIND:-127.0.0.1}:8501:8501"]
+    command: ["streamlit", "run", "src/evsg/dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0",
+              "--server.headless=true", "--browser.gatherUsageStats=false"]
+    restart: unless-stopped
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  mcp:
+    <<: *app
+    profiles: ["mcp"]
+    ports: ["127.0.0.1:8765:8765"]
+    environment:
+      EVSG_MCP_TOKEN: ${EVSG_MCP_TOKEN:-}
+      EVSG_MCP_TOKEN_PARAM: ${EVSG_MCP_TOKEN_PARAM:-}
+    command: ["python", "-m", "evsg.mcp_server.server", "--transport", "http", "--host", "0.0.0.0", "--port", "8765"]
+    restart: unless-stopped
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8765), 3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  kafka-data:

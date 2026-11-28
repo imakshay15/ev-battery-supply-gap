@@ -1,7 +1,7 @@
 {
   "summary": {
-    "checks": 13,
-    "passed": 11,
+    "checks": 21,
+    "passed": 19,
     "errors": 0,
     "warnings": 2,
     "status": "PASS_WITH_WARNINGS"
@@ -122,6 +122,78 @@
       "passed": true,
       "expected": "informational",
       "actual": "39 groups across all years",
+      "detail": ""
+    },
+    {
+      "id": "O01",
+      "name": "OEM tables present, non-empty and provenance-stamped",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "0 empty, 0 unstamped",
+      "actual": "0 empty, 0 unstamped rows",
+      "detail": ""
+    },
+    {
+      "id": "O02",
+      "name": "No OEM rows in quarantine",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "0 rows",
+      "actual": "0 rows",
+      "detail": ""
+    },
+    {
+      "id": "O03",
+      "name": "OEM unique keys",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "0 duplicate keys",
+      "actual": "0 duplicate keys",
+      "detail": "{}"
+    },
+    {
+      "id": "O04",
+      "name": "Every product and supplier id is known",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "0 orphan rows",
+      "actual": "0 orphan rows",
+      "detail": "{}"
+    },
+    {
+      "id": "O05",
+      "name": "Inventory: reserved <= on hand, no negatives",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "0 rows",
+      "actual": "0 rows",
+      "detail": ""
+    },
+    {
+      "id": "O06",
+      "name": "Demand history has every day",
+      "severity": "WARN",
+      "passed": true,
+      "expected": "no missing days",
+      "actual": "0 missing product-days",
+      "detail": ""
+    },
+    {
+      "id": "O07",
+      "name": "Latest demand day equals latest stock snapshot day",
+      "severity": "WARN",
+      "passed": true,
+      "expected": "2026-11-27",
+      "actual": "2026-11-27",
+      "detail": "Coverage and gap use the latest snapshot; demand after it is ignored."
+    },
+    {
+      "id": "O08",
+      "name": "Products without an inventory snapshot (tools report no_data)",
+      "severity": "INFO",
+      "passed": true,
+      "expected": "informational",
+      "actual": "1: CHG001",
       "detail": ""
     }
   ]

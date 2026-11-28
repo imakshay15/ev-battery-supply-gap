@@ -1,0 +1,30 @@
+#!/bin/bash
+# First-boot bootstrap (cloud-init runs this once). It only writes non-secret settings and pulls the
+# host scripts from S3; all real work is in scripts/ec2/*.sh so it can be re-run through SSM.
+set -euo pipefail
+exec > >(tee -a /var/log/evsg-bootstrap.log) 2>&1
+echo "[bootstrap] $(date -u +%FT%TZ) start"
+mkdir -p /etc/evsg /opt/evsg/bin
+cat > /etc/evsg/evsg.env <<ENV
+LAKE_BUCKET=${bucket}
+AWS_REGION=${region}
+AWS_DEFAULT_REGION=${region}
+GLUE_CRAWLER=${crawler}
+GLUE_DATABASE=${glue_database}
+ATHENA_WORKGROUP=${athena_wg}
+APP_LOG_GROUP=${app_log_group}
+EVSG_MCP_TOKEN_PARAM=${mcp_token_param}
+EVSG_STREAMING=${streaming}
+COMPOSE_VERSION=${compose_version}
+COMPOSE_SHA256=${compose_sha256}
+PROJECT=${project}
+ENV
+chmod 0644 /etc/evsg/evsg.env
+for i in 1 2 3 4 5 6; do
+  aws s3 cp --only-show-errors --region ${region} s3://${bucket}/deployments/host/ /opt/evsg/bin/ --recursive && break
+  echo "[bootstrap] waiting for S3/IAM (attempt $i)"; sleep 10
+done
+chmod 0755 /opt/evsg/bin/*.sh
+/opt/evsg/bin/evsg-host-setup.sh
+/opt/evsg/bin/evsg-deploy.sh current || echo "[bootstrap] no release in S3 yet: run scripts/deploy.sh from your laptop"
+echo "[bootstrap] $(date -u +%FT%TZ) done"
