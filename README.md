@@ -1,14 +1,14 @@
-# EV battery supply-gap decision support
+# EV battery and component supply-gap decision support (AWS big-data portfolio project)
 
 **Sector:** Indian electric two-wheeler (E2W) manufacturing.
 **Users:** procurement and supply-chain teams at EV makers.
-**Problem:** The battery is the part most exposed to imports. If battery supply arrives late, the line stops.
-Teams today check many sources by hand. This project answers one question with evidence:
+**Question:** *Can we fulfil upcoming demand for a critical component (for example a BMS at Pune)? How big is the
+supply gap, what drives the risk, and what should a buyer consider doing?*
 
-> *Can we cover the next period of battery demand? How big is the gap? What should we do, and how much can we trust the answer?*
-
-It combines **real public data** (VAHAN registrations, TradeStat battery imports) with the **numbers a manufacturer
-supplies** (demand, stock, shipments, lead time). It never invents a number. Every answer says where each number came from.
+The system combines **real public data** (VAHAN registrations, TradeStat battery imports, and, when deployed, live
+GDELT news, Open-Meteo weather and UN Comtrade trade rows) with **synthetic OEM demo data** (demand, stock, suppliers,
+purchase orders, port status) for six documented scenarios. It never presents synthetic data as real, and every
+number carries a data-quality label: `real_verified`, `synthetic_demo`, `user_supplied_scenario`, `heuristic`, `no_data`.
 
 ## Key facts (real data, reproduced by the pipeline and checked by a test)
 
@@ -23,86 +23,90 @@ supplies** (demand, stock, shipments, lead time). It never invents a number. Eve
 | Share of the top origin (China) in Jan–Sep 2026 | 83.1% |
 | Concentration in 2026 | HHI 6,957 (scale 0–10,000) |
 
-Read these with the limits in [docs/LIMITATIONS.md](docs/LIMITATIONS.md): the import data is in **value**, not units, covers
-**13 downloaded countries**, and the commodity label is broad ("accumulators and batteries").
+Read these with [docs/LIMITATIONS.md](docs/LIMITATIONS.md): import data is **value**, not units, covers **13 downloaded
+countries**, and the commodity label is broad ("accumulators and batteries").
 
-## How it works
+## Architecture (AWS, `ap-south-1`)
 
 ```mermaid
 flowchart LR
-  A[VAHAN and TradeStat Excel files] --> B[Bronze: raw as received]
-  B --> C[Silver: typed, deduplicated, quarantine]
-  C --> D{Validation: 13 tie-out checks}
-  D -- ERROR --> X[Stop. No gold tables]
-  D -- pass --> E[Gold: decision tables]
-  E --> F[7 read-only tools - MCP server]
-  E --> G[Dashboard]
-  F --> H[Local LLM explains]
-  H --> I[Number guard]
-  N[News stream - Kafka] --> J[Spark Structured Streaming + classifier] --> K[Disruption events] --> F
+  subgraph Sources
+    P[VAHAN + TradeStat workbooks<br/>initial load]:::real
+    A[Open-Meteo, GDELT,<br/>UN Comtrade APIs]:::real
+    S[Synthetic OEM data<br/>demand, stock, POs, ports]:::syn
+  end
+  EB[EventBridge Scheduler<br/>daily 06:30 IST] --> L[Lambda ingest<br/>stdlib + boto3]
+  A --> L
+  A -- GDELT poll --> K[(Kafka on EC2<br/>1 broker)]
+  K --> C[Consumer<br/>commit after S3 write]
+  P --> B
+  S --> B
+  L --> B[(S3 Bronze<br/>immutable + manifests)]
+  C --> B
+  L -- SSM Run Command --> X[EC2 Docker host<br/>PySpark local mode<br/>jobs 01-08]
+  B --> X
+  X --> V{Validation<br/>V00-V12, O01-O08}
+  V -- ERROR --> Q[(S3 quarantine +<br/>quality report)]
+  V -- pass --> G[(S3 Silver + Gold)]
+  G --> GC[Glue crawler<br/>on schema change] --> AT[Athena<br/>scan-limited]
+  G --> M[MCP server<br/>read-only tools] --> LLM[Local LLM client<br/>+ number guard]
+  G --> D[Streamlit dashboard]
+  classDef real fill:#e8f5e9; classDef syn fill:#fff3e0;
 ```
 
-* **Bronze, silver, gold** are the three data layers. Bronze keeps the raw file as received. Silver cleans and types it. Gold holds the small tables people use.
-* **Validation** proves the data agrees with itself before anyone sees it (for example, every maker's state numbers add up to its printed total).
-* **MCP tools** are the only way an LLM reaches the data. They are read-only. Each answer carries its source, data quality, formula and caveats.
-* **Number guard** checks that every number in an LLM's answer appears in a tool result.
+Full description: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Every component above is **implemented and tested
+locally**; the AWS deployment is **written, validated and simulated but not yet applied** to a real account (see
+[docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)).
 
-## Quick start
+## Quick start (local, no AWS)
 
 ```bash
-python -m venv .venv && source .venv/bin/activate         # Python 3.11+ and Java 17 or 21 are needed
-pip install -r requirements-dev.txt
-python -m evsg.pipeline all        # bronze -> silver -> validate -> gold   (about 1 minute)
-pytest -q                          # about 2 minutes
+python3.12 -m venv .venv && source .venv/bin/activate     # Python 3.11/3.12 and Java 17 or 21
+pip install -r requirements-dev.lock.txt
+python -m evsg.pipeline all        # bronze -> silver -> validate (21 checks) -> gold (public + product), ~1 min
+pytest -q                          # 187 tests, about 5 minutes
 streamlit run src/evsg/dashboard/app.py
-python -m evsg.mcp_server.server   # MCP server on stdio
+python -m evsg.mcp_server.server   # MCP server on stdio (read-only tools)
 ```
+(`PYTHONPATH=src` if you do not `pip install -e .`.) Gold tables and the validation report are already built in
+`lake/gold/` and `output/`, so the dashboard opens at once.
 
-Gold tables and the validation report are already built in `lake/gold/` and `output/`, so the dashboard opens at once.
+## Deploy to AWS
 
-Connect an MCP client (for example a local LLM front end):
-
-```json
-{ "mcpServers": { "ev-supply-gap": { "command": "python", "args": ["-m", "evsg.mcp_server.server"],
-  "env": { "EVSG_LAKE_DIR": "/path/to/ev-supply-gap/lake", "EVSG_OUTPUT_DIR": "/path/to/ev-supply-gap/output",
-           "PYTHONPATH": "/path/to/ev-supply-gap/src" } } } }
+Short version (details, prerequisites and expected output in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)):
+```bash
+aws sso login --profile <you>; export AWS_PROFILE=<you>
+cd infra/terraform && cp terraform.tfvars.example terraform.tfvars   # set budget_email
+terraform init && terraform plan -out tfplan                         # review, then (your decision):
+terraform apply tfplan
+cd ../.. && scripts/initial_load.sh && scripts/deploy.sh && scripts/run_pipeline.sh && scripts/smoke_test.sh
 ```
-
-## What makes it reliable
-
-| Practice | Where |
-|---|---|
-| Raw files are fingerprinted. A changed file stops the pipeline. | `data/raw/MANIFEST.sha256`, check V00 |
-| 13 tie-out checks (ERROR stops the build, WARN is shown everywhere) | `src/evsg/validation/checks.py`, [VALIDATION_REPORT](docs/VALIDATION_REPORT.md) |
-| Pipeline numbers equal an **independent** pandas calculation from the raw files | `tests/reference.py`, `tests/test_pipeline_e2e.py` |
-| **Mutation tests**: break the data on purpose and prove the right check fails | `tests/test_validation_checks.py` |
-| A tampered raw file makes the whole pipeline refuse to build gold | `test_pipeline_stops_when_raw_data_is_tampered` |
-| Hand-calculated cases for every formula | `tests/test_supply_gap.py` |
-| Forecast chosen by rolling backtest, not by hope | `src/evsg/forecast/baseline.py` |
-| Every tool answer states `data_quality` (real, scenario, heuristic, no data) | `src/evsg/mcp_server/tools.py` |
-| Missing data is reported as missing, never replaced by a guess | `risk_score`, `get_disruptions` |
-| Infrastructure policy tests (no open ports, no wildcard IAM, no secrets) | `tests/test_playbook_dashboard_infra.py` |
-| Same-run documents cannot go stale: the numbers above are tested | `tests/test_docs.py` |
 
 ## Repository map
 
 ```
-data/raw/            real input files + checksums        config/       policy.toml, scenario example
-src/evsg/ingest      bronze (Excel -> Parquet)           docs/         architecture, contract, metrics, limits
-src/evsg/transform   silver and gold (PySpark)           infra/terraform   AWS (S3, EC2, Lambda, Glue, Athena)
-src/evsg/validation  tie-out checks and report           docker/       Dockerfile, compose
-src/evsg/metrics     supply gap, HHI, risk score         tests/        100 tests
-src/evsg/forecast    baselines and backtest
-src/evsg/news        rule-based event classifier
-src/evsg/streaming   Kafka producer, consumer, S3 upload, Spark stream
-src/evsg/mcp_server  tools and MCP server
-src/evsg/agent       number guard and report playbook
-src/evsg/dashboard   Streamlit app
+data/raw/            real VAHAN + TradeStat files + checksums      config/        policy.toml (weights, thresholds)
+data/synthetic/      synthetic OEM tables (seed 42, stamped)         jobs/          Spark jobs 01-08 (runnable alone)
+src/evsg/sources     source adapters + Lambda handler (Bronze)       athena_sql/    saved Athena queries
+src/evsg/ingest      public Excel -> Bronze Parquet                  infra/terraform  AWS (S3, EC2, Lambda, Scheduler, SSM,
+src/evsg/transform   public Silver and Gold (PySpark)                                 Glue, Athena, alarms, budget)
+src/evsg/analytics   OEM Silver (job 01) and jobs 02-08              docker/        Dockerfile, compose (+ AWS override)
+src/evsg/validation  checks V00-V12 and O01-O08                      scripts/       bundle, deploy, initial load, smoke,
+src/evsg/metrics     SG-1, HHI, RS-1/RS-2, WX-1, ED-1, PD-1                         ec2/ host scripts
+src/evsg/forecast    import-value (FC-1) and unit-demand (FD-1)      docs/          architecture, contract, metrics, limits,
+src/evsg/news        rule-based event classifier                                    deployment, runbook, status
+src/evsg/streaming   Kafka producer, consumer (to S3), GDELT poller  tests/         unit, integration, broker, moto-AWS,
+src/evsg/storage.py  S3 <-> local sync; aws_pipeline.py orchestrator                infrastructure policy
+src/evsg/mcp_server  14 read-only tools, stdio + token HTTP
+src/evsg/dashboard   Streamlit app (6 pages)
+src/evsg/ops         deployed-stack smoke test
 ```
 
 ## What is and is not finished
 
-See [docs/LIMITATIONS.md](docs/LIMITATIONS.md). In short: the data pipeline, checks, formulas, tools, dashboard and tests
-are built and **tested here**. The Kafka broker path, Docker images and AWS deployment are **written but not run** in the
-build environment. The **deep-learning news classifier is not built** (the rule-based classifier is version 1).
-Deployment steps: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) (status with evidence) and
+[docs/LIMITATIONS.md](docs/LIMITATIONS.md). In short: everything runs and is tested in the build environment,
+including Spark, the S3/Glue flow on a moto simulation and the Kafka client path against a real-protocol broker.
+**Not yet done:** `terraform apply` on a real account, a run of the Apache Kafka Docker image, and live calls to the
+public APIs (blocked in the build environment). The demand, stock and supplier data are synthetic. Risk scores are
+heuristics, not probabilities.

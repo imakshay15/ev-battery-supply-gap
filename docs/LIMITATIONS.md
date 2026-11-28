@@ -1,37 +1,58 @@
 # What is verified, what is not, and what the data cannot say
 
-## Verified in the build environment (Python 3.12, Java 21, PySpark 4)
-* Bronze, silver, validation and gold ran on the real files; the full test suite passes.
-* Pipeline numbers equal an independent calculation from the raw files.
-* Mutation tests prove the checks catch broken data; a tampered raw file stops the pipeline.
-* Supply gap, HHI, risk score, forecast backtest, event classifier and number guard have hand-calculated tests.
-* MCP tools run (called directly and through the MCP server object). The dashboard runs on all four pages (headless test).
-* Kafka producer and consumer **logic** is tested with fake clients. The Spark Structured Streaming job is tested with the file source.
-* Terraform files parse, and policy tests check the text (no open inbound, no wildcard allow, no secrets).
+## Verified in the build environment (Python 3.12, Java 21, PySpark 4.3, Terraform 1.17.2, AWS provider 6.73)
+* Full pipeline on the real public files and the synthetic OEM tables: 21 checks, 0 errors, 2 known warnings.
+* Pipeline numbers equal an independent pandas calculation from the raw files; Spark SG-1 equals the Python SG-1 for
+  every product row; Spark WX-1 equals the Python WX-1.
+* Mutation tests: broken public or OEM data is caught, quarantined and blocks every Gold table.
+* Ingestion: adapters, retries, rate limits, deadline, idempotent conditional writes, per-source failure isolation and
+  the Lambda handler, against **format fixtures** and **moto** S3 (not live APIs).
+* S3 Bronze → Spark → S3 Silver/Gold/quarantine/reports → Glue crawler start, on **moto** S3 and Glue.
+* Kafka producer/consumer/poller with the real `confluent_kafka` clients over TCP against **librdkafka's built-in mock
+  cluster** (3 brokers, real wire protocol, consumer groups, committed offsets), including crash-before-commit replay.
+* MCP tools (stdio and the HTTP transport with token check and DNS-rebinding protection), number guard, dashboard
+  (all six pages, headless).
+* Terraform `fmt`, `validate`, tflint (0 issues), checkov (173 passed, 0 failed, 22 documented skips), and a
+  `terraform plan` of 60 resources against a moto server.
+* Docker Compose files (`config`), shell scripts (`bash -n`, shellcheck), the release bundle and its checksum.
 
-## Written but NOT run here (no Docker, Terraform, AWS or Kafka broker in the build environment)
-* Running Kafka with real brokers (`docker/docker-compose.yml`, `streaming/cli.py`, Spark Kafka source).
-* Building the Docker image.
-* `terraform validate`, `plan` and `apply`, and everything on AWS.
+## Written but NOT run here (no AWS account, no Docker Hub, no access to the public APIs from the build environment)
+* `terraform apply` on a real account (the moto apply created 17 of 60 resources, then stalled on the S3 bucket and
+  Budgets waiters; that is a simulator limitation and proves nothing either way).
+* The Docker image build and the Apache Kafka 3.9.1 broker container (`docker/docker-compose.yml`).
+* Live calls to Open-Meteo, GDELT and UN Comtrade (interfaces checked against their documentation; shapes tested with
+  fixtures written for the tests).
+* The SSM documents, the EC2 bootstrap, CloudWatch container logs, the Glue crawler on real Parquet, Athena queries
+  in AWS (the SQL was run with DuckDB on the same Parquet files), the budget and alarms.
 * The Ollama call in `agent/playbook.py`.
-Run the commands in [DEPLOYMENT.md](DEPLOYMENT.md) and treat the first failure as a bug report.
+Run `scripts/smoke_test.sh` after deployment and treat the first FAIL as a bug report.
 
-## Not built
-* **Deep-learning news classifier.** Version 1 is rule-based. There is no labelled news data in the project, and no live GDELT connector.
-  The `EventClassifier` protocol is where a trained model plugs in. Do not call this component "deep learning" until one is trained and evaluated.
-* **Demand forecast in units.** Only yearly registrations exist. A unit forecast needs monthly registrations or the manufacturer's own plan. The forecast here is for import **value**.
-* **Real manufacturer inputs.** Stock, in-transit units, lead times and demand are supplied by the user. The example scenario comes from the project plan, not from a company.
+## Not built (on purpose)
+* **Deep-learning news classifier.** Version 1 is rule-based. There is no labelled news data, so a trained model could
+  not be evaluated honestly. The `EventClassifier` protocol is where a trained model plugs in.
+* **LSTM/TFT forecasting.** About two years of synthetic daily history per series and ~70 real monthly import points do
+  not justify deep models; FD-1 and FC-1 pick simple models by backtest.
+* **Production high availability.** One EC2 host, one Kafka broker (replication factor 1), single-node Spark.
 
-## What the real data cannot say
-* TradeStat gives **value (US$)**, not quantity. Price changes look like volume changes.
-* Only **13 origin countries** were downloaded. Shares are shares of these, not of all India imports. HHI is for these 13.
-* The commodity label is **"accumulators and batteries"**. It includes lead-acid and other batteries, not only lithium-ion cells or packs.
-* Concentration is by origin country. It is **not** the share of supply that is imported (that needs domestic production data).
-* Imports end in **September 2026**. 2026 has 9 months, so compare the same months of other years (the like-for-like table does this). 2026 registrations may also be partial.
-* VAHAN maker totals include every vehicle type a maker registered. Two-, three- and four-wheelers are mixed.
-* No component-level trade data (cells, motors, magnets, controllers) is included.
+## What the data cannot say
+* **OEM data is synthetic.** Demand, stock, suppliers, purchase orders, shipments and port status are generated
+  (seed 42) with fictional suppliers. Supply gaps and risk scores for products describe the demo scenarios, not any company.
+* **Trade data is value, not quantity.** TradeStat gives US$ and Rs value. Price changes look like volume changes.
+* **13 origin countries only.** Shares and HHI are among the downloaded countries, not all Indian imports.
+* **Broad commodity.** "Accumulators and batteries" includes lead-acid and other batteries; it does not prove
+  lithium-ion-cell dependency. Comtrade HS 850760 (lithium-ion) rows are ingested when deployed, but the preview API
+  is limited to 500 rows per call and months arrive with a delay.
+* **Concentration ≠ import dependency.** It is the share by origin country, not the share of supply that is imported.
+* **Forecast targets differ.** FC-1 forecasts import VALUE of a commodity; FD-1 forecasts component UNITS from
+  (synthetic) plant history. Neither is a forecast of a real manufacturer's demand.
+* **VAHAN maker totals mix vehicle types**, and 2026 registrations and imports are partial years.
+* **Weather alerts.** Open-Meteo gives rainfall and wind, not official flood/cyclone alerts; with real weather WX-1
+  uses only the rainfall and wind thresholds.
+* **News coverage.** The rule-based classifier can miss or mislabel events and only recognises listed locations.
+* **Synthetic "today".** The demo world is anchored at 2026-11-27. When deployed later, regenerate the synthetic data
+  with `--reference-date <today>` (or set `EVSG_AS_OF`) so live news and weather line up with the stock data.
 
 ## Heuristics (not measurements)
-* The risk score weights, the concentration threshold (0.60) and the disruption scale are design choices in `config/policy.toml`. They are not calibrated against outcomes.
-* The risk score and disruption score are **not probabilities**.
-* The forecast is chosen by its backtest, on the same data it is evaluated on. Treat the error figures as optimistic.
+* RS-1, RS-2, DS-1, SV-1, WX-1 and PD-1 thresholds and weights are design choices in `config/policy.toml`, not
+  calibrated against outcomes. Scores are **not probabilities**.
+* Forecast backtests are run on the same series they are chosen on; treat the WAPE figures as optimistic.

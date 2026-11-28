@@ -20,3 +20,23 @@ def test_readme_key_facts_match_the_gold_tables(store):
     ]
     missing = [f for f in facts if f not in readme]
     assert not missing, f"README is out of date for: {missing}"
+
+
+def test_plan_pdf_5500_cannot_come_from_sg1_and_the_reconciliation_is_documented():
+    from evsg.metrics.supply_gap import Shipment, SupplyPosition, calculate_supply_gap
+    results = set()
+    for delay in (0, 5):
+        for keep_ss in (True, False):
+            pos = SupplyPosition("BMS", 30, 20000, 8000, 0, 6000, (Shipment(5000, 10),), 18, delay)
+            results.add(calculate_supply_gap(pos, keep_ss)["supply_gap_units"])
+    assert results == {13000, 7000} and 5500 not in results
+    metrics = (ROOT / "docs" / "METRICS.md").read_text()
+    assert "5,500" in metrics and "13,000" in metrics and "illustrative" in metrics
+
+
+def test_metrics_doc_scenario_table_matches_gold(store):
+    risk = store.table("gold_product_supply_risk").set_index("product_id")
+    metrics = (ROOT / "docs" / "METRICS.md").read_text()
+    for pid in ("BMS001", "MTR001", "CEL001"):
+        assert f"{risk.loc[pid, 'supply_gap_units']:,.0f}" in metrics, pid
+        assert f"{risk.loc[pid, 'risk_score']:.2f}" in metrics, pid
