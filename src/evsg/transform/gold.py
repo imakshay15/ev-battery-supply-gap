@@ -15,7 +15,7 @@ from pyspark.sql.window import Window
 
 def _save(df: DataFrame, gold_dir: Path, name: str) -> int:
     """Write Parquet (for Spark and Athena) and a CSV copy (easy to inspect and diff)."""
-    df.write.mode("overwrite").parquet(str(gold_dir / name))
+    df.coalesce(1).write.mode("overwrite").parquet(str(gold_dir / name))  # Gold tables are small: one file each
     pdf = df.toPandas()
     csv_dir = gold_dir / "_csv"
     csv_dir.mkdir(exist_ok=True)

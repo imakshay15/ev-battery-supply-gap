@@ -18,10 +18,12 @@ def get_spark(app_name: str = "evsg", shuffle_partitions: int = 4):
 
     spark = (
         SparkSession.builder.appName(app_name)
-        .master("local[*]")
+        .master(os.environ.get("EVSG_SPARK_MASTER", "local[*]"))
         .config("spark.sql.shuffle.partitions", str(shuffle_partitions))
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.ui.enabled", "false")
+        .config("spark.ui.showConsoleProgress", "false")
+        .config("spark.driver.memory", os.environ.get("EVSG_SPARK_DRIVER_MEMORY", "2g"))
         .config("spark.driver.bindAddress", "127.0.0.1")
         .config("spark.driver.host", "127.0.0.1")
         .getOrCreate()
