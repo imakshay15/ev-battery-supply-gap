@@ -1,0 +1,128 @@
+{
+  "summary": {
+    "checks": 13,
+    "passed": 11,
+    "errors": 0,
+    "warnings": 2,
+    "status": "PASS_WITH_WARNINGS"
+  },
+  "checks": [
+    {
+      "id": "V00",
+      "name": "Raw files match MANIFEST.sha256",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "21 files unchanged",
+      "actual": "21 unchanged",
+      "detail": ""
+    },
+    {
+      "id": "V01",
+      "name": "Maker row: sum of state cells equals reported total",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "0 mismatches in 4991 maker-year rows",
+      "actual": "0 mismatches",
+      "detail": ""
+    },
+    {
+      "id": "V02",
+      "name": "Yearly total equals sum of cells",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "7 years agree",
+      "actual": "7 agree",
+      "detail": "[]"
+    },
+    {
+      "id": "V03",
+      "name": "No rows in quarantine",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "0 rows",
+      "actual": "0 rows",
+      "detail": ""
+    },
+    {
+      "id": "V04",
+      "name": "Unique keys (year, maker[, state])",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "0 duplicates",
+      "actual": "0 duplicates",
+      "detail": ""
+    },
+    {
+      "id": "V05",
+      "name": "Category table: rows, columns and grand total agree",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "0 bad rows, 0 bad columns, grand total equal",
+      "actual": "0 bad rows, 0 bad columns, grand 10840647 vs 10840647",
+      "detail": ""
+    },
+    {
+      "id": "V06",
+      "name": "Maker files grand total equals category table grand total",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "10840647",
+      "actual": "10840647",
+      "detail": ""
+    },
+    {
+      "id": "V07",
+      "name": "Per-state totals agree between the two VAHAN sources",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "36 states agree",
+      "actual": "36 agree",
+      "detail": "[]"
+    },
+    {
+      "id": "V08",
+      "name": "TradeStat: one commodity, unique country-month, no nulls",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "1 commodity, 0 duplicates, 0 nulls",
+      "actual": "1 commodities, 0 duplicates, 0 nulls",
+      "detail": "['ACCUMULATORS AND BATTERIES']"
+    },
+    {
+      "id": "V09",
+      "name": "Rs and US$ columns use one exchange rate per month",
+      "severity": "ERROR",
+      "passed": true,
+      "expected": "max deviation <= 0.5%",
+      "actual": "max deviation 0.089% over 376 rows",
+      "detail": ""
+    },
+    {
+      "id": "V10",
+      "name": "TradeStat: every country has every month",
+      "severity": "WARN",
+      "passed": false,
+      "expected": "no missing months",
+      "actual": "1 missing country-months",
+      "detail": "{\"AUSTRALIA\": [\"2025-04\"]}"
+    },
+    {
+      "id": "V11",
+      "name": "TradeStat: data reaches the end month named in the report header",
+      "severity": "WARN",
+      "passed": false,
+      "expected": "2026-11",
+      "actual": "2026-09",
+      "detail": "Latest months are not yet published or were not downloaded. Use like-for-like periods."
+    },
+    {
+      "id": "V12",
+      "name": "Maker names that look like the same company (suffix differences)",
+      "severity": "INFO",
+      "passed": true,
+      "expected": "informational",
+      "actual": "39 groups across all years",
+      "detail": ""
+    }
+  ]
+}

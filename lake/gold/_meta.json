@@ -1,0 +1,27 @@
+{
+  "built_at_utc": "2026-11-27T07:01:33+00:00",
+  "data_as_of": {
+    "tradestat_last_month": "2026-09",
+    "tradestat_report_generated_on": "2026-11-19",
+    "vahan_years": [
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026
+    ]
+  },
+  "commodity_label": "ACCUMULATORS AND BATTERIES",
+  "tables": {
+    "gold_registrations_year": 7,
+    "gold_registrations_state_year": 247,
+    "gold_registrations_maker_year": 4991,
+    "gold_category_share": 17,
+    "gold_import_country_year": 78,
+    "gold_import_concentration_year": 6,
+    "gold_import_like_for_like": 6,
+    "gold_import_monthly_total": 69
+  }
+}

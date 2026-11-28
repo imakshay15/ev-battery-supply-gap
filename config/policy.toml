@@ -1,0 +1,11 @@
+# Policy settings. These are DESIGN CHOICES, not measured values. Change them to fit the business.
+
+[risk_weights]            # formula RS-1: how much each signal counts in the 0-1 risk score
+gap_ratio = 0.40
+lead_time_breach = 0.20
+import_concentration = 0.25
+disruption = 0.15
+
+[thresholds]
+concentration_high = 0.60  # a top origin share above this is flagged as high dependence
+disruption_scale = 3.0     # formula DS-1: weighted event count that gives a score of 1.0

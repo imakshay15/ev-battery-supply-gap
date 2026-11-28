@@ -1,0 +1,7 @@
+.env
+.git
+lake
+output
+**/__pycache__
+infra
+tests

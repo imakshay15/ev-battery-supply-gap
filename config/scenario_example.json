@@ -1,0 +1,13 @@
+{
+  "_label": "EXAMPLE SCENARIO. These numbers come from the project plan PDF (demand, stock, in-transit, safety stock, lead time). They are NOT real OEM data. Reserved stock, shipment ETA and delay are ASSUMPTIONS added so the formula can run.",
+  "component": "battery_pack",
+  "horizon_days": 30,
+  "forecast_demand_units": 20000,
+  "on_hand_units": 8000,
+  "reserved_units": 0,
+  "safety_stock_units": 6000,
+  "in_transit": [{"units": 5000, "eta_days": 10}],
+  "supplier_lead_time_days": 18,
+  "expected_delay_days": 0,
+  "location": "Pune"
+}

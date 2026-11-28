@@ -1,0 +1,16 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+*.egg-info/
+lake/bronze/
+lake/silver/
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/*.tfplan
+infra/terraform/ingest.zip
+infra/terraform/terraform.tfvars
+data/events/*.jsonl
+data/events/stream_out/
