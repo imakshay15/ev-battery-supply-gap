@@ -38,7 +38,18 @@ as_of = store.meta().get("data_as_of", {})
     f"registrations cover {min(as_of.get('vahan_years', [0]))} to {max(as_of.get('vahan_years', [0]))}."
 )
 
-page = st.sidebar.radio("Page", ["Decision", "Market demand", "Import dependency", "Data quality"])
+page = st.sidebar.radio("Page", ["Decision", "Product supply risk", "Disruptions, ports and weather", "Market demand",
+                                 "Import dependency", "Data quality"])
+st.sidebar.caption("Labels: REAL = validated public data. SYNTHETIC = generated demo data, not company records. "
+                   "HEURISTIC = rule-based score, not a probability. NO DATA = unknown, never guessed.")
+
+
+def has_table(name: str) -> bool:
+    try:
+        store.table(name)
+        return True
+    except FileNotFoundError:
+        return False
 
 
 def caveats(env: dict) -> None:
@@ -87,6 +98,75 @@ if page == "Decision":
     with st.expander("Evidence (raw tool outputs)"):
         st.json(result["evidence"])
 
+elif page == "Product supply risk":
+    if not has_table("gold_product_supply_risk"):
+        st.info("Product tables are not built. Run: python -m evsg.pipeline all (without --public-only).")
+        st.stop()
+    st.subheader("Product supply risk by component and plant")
+    st.warning("SYNTHETIC DEMO DATA: demand, stock, suppliers, orders and port status are generated, not real company records. "
+             "Only the trade concentration (TradeStat) and, when loaded, weather and news are real.")
+    overview = tools.list_products(store)["data"]["products"]
+    risk = store.table("gold_product_supply_risk")
+    cols = ["product_id", "product_name", "location", "demo_scenario", "forecast_demand_units", "usable_stock_units",
+            "arriving_in_time_units", "supply_gap_units", "coverage_days", "gap_status", "risk_score", "risk_band", "data_quality"]
+    st.dataframe(risk[cols].sort_values("product_id"), hide_index=True)
+    pid = st.selectbox("Product", [p["product_id"] for p in overview])
+    env = tools.get_supply_risk(store, pid)
+    d = env["data"]
+    st.caption(f"Data quality: {env['provenance']['data_quality'].upper()}. As of {d['as_of_date']}, horizon {d['horizon_days']} days. "
+               f"Real inputs used: {d['real_inputs'] or 'none'}.")
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Supply gap (units)", "no data" if d["supply_gap_units"] is None else f"{d['supply_gap_units']:,.0f}")
+    m2.metric("Coverage (days)", "no data" if d["coverage_days"] is None else f"{d['coverage_days']:.1f}")
+    m3.metric("Risk score RS-2 (heuristic)", "n/a" if d["risk_score"] is None else f"{d['risk_score']:.2f}", d["risk_band"],
+              delta_color="off")
+    m4.metric("Expected port delay (days)", f"{d['expected_delay_days']:.0f}")
+    c1, c2 = st.columns(2)
+    c1.markdown("**Risk drivers**")
+    for x in d["risk_drivers"]:
+        c1.write(f"- {x}")
+    c2.markdown("**Suggested actions (for a buyer to review)**")
+    for x in d["suggested_actions_for_human_review"]:
+        c2.write(f"- {x}")
+    if d["risk_contributions"]:
+        st.bar_chart(pd.Series(d["risk_contributions"], name="contribution to RS-2"))
+    inv = tools.get_inventory_status(store, pid)
+    if inv["provenance"]["data_quality"] != "no_data":
+        st.markdown("**Inbound shipments**")
+        st.dataframe(pd.DataFrame(inv["data"]["inbound_shipments"]), hide_index=True)
+    alt = tools.get_alternative_supplier(store, pid)["data"]
+    st.markdown(f"**Alternative suppliers** (on-time >= {alt['filters']['min_on_time_rate']:.0%}, "
+                f"lead time <= {alt['filters']['max_lead_time_days']:g} days, spare capacity)")
+    st.dataframe(pd.DataFrame(alt["alternatives"] + alt["rejected"]), hide_index=True)
+    dem = tools.get_product_demand(store, pid)
+    if dem["data"].get("forecast_demand_units") is not None:
+        hist = store.table("gold_product_daily_demand")
+        hist = hist[hist["product_id"] == pid].set_index("date")[["demand_units", "avg_28d"]].tail(180)
+        st.markdown(f"**Demand (synthetic), last 180 days.** Forecast {dem['data']['forecast_demand_units']:,.0f} units "
+                    f"over 30 days with {dem['data']['model']} (backtest WAPE {dem['data']['backtest_mean_wape']:.1%}).")
+        st.line_chart(hist)
+    caveats(env)
+
+elif page == "Disruptions, ports and weather":
+    if not has_table("gold_port_features"):
+        st.info("Port and weather tables are not built. Run the full pipeline.")
+        st.stop()
+    st.subheader("Ports (synthetic status data)")
+    st.dataframe(store.table("gold_port_features"), hide_index=True)
+    st.subheader("Weather risk, next 7 days (rule WX-1)")
+    wx = store.table("gold_weather_features")
+    st.caption("Source per location is in the provenance column: real_public = Open-Meteo, synthetic_demo = generated.")
+    st.dataframe(wx, hide_index=True)
+    st.subheader("News-derived disruption events")
+    env = tools.get_disruptions(store, None, 30)
+    if env["provenance"]["data_quality"] == "no_data":
+        st.warning("No news events are loaded, so no disruption signal exists. This is NOT the same as 'no disruption'.")
+    else:
+        st.caption(f"Events by provenance: {env['data']['provenance_counts']}. Score DS-1 is a heuristic, not a probability.")
+        st.dataframe(pd.DataFrame(env["data"]["events"]), hide_index=True)
+    if has_table("gold_disruption_features"):
+        st.dataframe(store.table("gold_disruption_features"), hide_index=True)
+
 elif page == "Market demand":
     env = tools.get_market_context(store)
     st.subheader("EV registrations by year (VAHAN, all EV types)")
@@ -126,6 +206,23 @@ elif page == "Import dependency":
     caveats(trend)
 
 else:
+    st.subheader("Freshness")
+    meta = store.meta()
+    fresh = {"Gold built at (UTC)": meta.get("built_at_utc"), "OEM data as of": meta.get("data_as_of", {}).get("oem_as_of"),
+             "TradeStat last month": meta.get("data_as_of", {}).get("tradestat_last_month"),
+             "TradeStat report date": meta.get("data_as_of", {}).get("tradestat_report_generated_on"),
+             "VAHAN years": str(meta.get("data_as_of", {}).get("vahan_years"))}
+    st.table(pd.DataFrame(fresh.items(), columns=["item", "value"]))
+    landing = config.LAKE_DIR / "landing" / "metadata" / "manifests"
+    if landing.exists():
+        rows = []
+        for f in sorted(landing.rglob("*.json")):
+            m = json.loads(f.read_text())
+            rows.append({"source": m.get("source"), "run_id": m.get("run_id"), "status": m.get("status"),
+                         "retrieved_at_utc": m.get("retrieved_at_utc") or m.get("failed_at_utc"),
+                         "records": m.get("record_count"), "provenance": m.get("provenance")})
+        st.subheader("Ingestion runs seen by this host")
+        st.dataframe(pd.DataFrame(rows).sort_values("retrieved_at_utc", ascending=False), hide_index=True)
     st.subheader("Validation checks")
     report = store.validation_report()
     if report is None:
