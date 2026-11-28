@@ -1,0 +1,9 @@
+{"latitude": 18.5, "longitude": 73.875, "generationtime_ms": 0.1, "utc_offset_seconds": 19800, "timezone": "Asia/Kolkata", "timezone_abbreviation": "GMT+5:30", "elevation": 560.0,
+ "daily_units": {"time": "iso8601", "precipitation_sum": "mm", "temperature_2m_max": "°C", "temperature_2m_min": "°C", "wind_speed_10m_max": "km/h", "wind_gusts_10m_max": "km/h", "weather_code": "wmo code"},
+ "daily": {"time": ["2026-11-27", "2026-11-28", "2026-11-29"],
+           "precipitation_sum": [0.0, 12.4, 85.0],
+           "temperature_2m_max": [29.1, 27.5, 24.0],
+           "temperature_2m_min": [16.2, 17.0, 18.1],
+           "wind_speed_10m_max": [11.0, 18.5, 42.0],
+           "wind_gusts_10m_max": [20.0, 33.1, 70.2],
+           "weather_code": [1, 61, 65]}}

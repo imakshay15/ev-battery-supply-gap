@@ -9,3 +9,19 @@ disruption = 0.15
 [thresholds]
 concentration_high = 0.60  # a top origin share above this is flagged as high dependence
 disruption_scale = 3.0     # formula DS-1: weighted event count that gives a score of 1.0
+
+[product_risk_weights]    # formula RS-2 (product table): RS-1 plus port delay and weather
+gap_ratio = 0.30
+lead_time_breach = 0.15
+import_concentration = 0.20
+disruption = 0.10
+port_delay = 0.15
+weather = 0.10
+
+[product_thresholds]
+horizon_days = 30          # planning horizon for the product supply-risk table
+port_delay_scale_hours = 72.0   # formula PD-1: delay that gives a port score of 1.0
+risk_high = 0.60           # RS-2 band edges (design choices)
+risk_medium = 0.35
+alt_supplier_min_on_time = 0.85      # alternative supplier filters
+alt_supplier_max_lead_days = 30

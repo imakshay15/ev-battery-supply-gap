@@ -1,0 +1,18 @@
+{
+  "generator": "evsg.synthetic.generate",
+  "version": "1.0",
+  "seed": 42,
+  "reference_date": "2026-11-27",
+  "history_start": "2024-12-01",
+  "provenance": "synthetic_demo",
+  "row_counts": {
+    "product_master": 6,
+    "demand_history": 4362,
+    "inventory_snapshot": 45,
+    "supplier_master": 13,
+    "purchase_orders": 305,
+    "port_status": 180,
+    "weather_daily": 485
+  },
+  "statement": "Synthetic demo data. Supplier names are fictional. Not real company records."
+}

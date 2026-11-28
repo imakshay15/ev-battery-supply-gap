@@ -1,0 +1,7 @@
+product_id,product_name,component_category,plant_location,hs_code,unit_cost_inr,criticality,shelf_life_days,preferred_supplier_id,demo_scenario,provenance
+BMS001,Battery management system,Electronics,Pune,,4500,High,1825,SUP001,low_stock,synthetic_demo
+BAT001,Lithium-ion battery pack 3 kWh,Battery,Pune,850760,38000,Critical,1095,SUP004,concentrated_sourcing,synthetic_demo
+MCU001,Motor controller,Powertrain,Chennai,,6200,High,3650,SUP006,normal_supply,synthetic_demo
+MTR001,Hub motor 3 kW,Powertrain,Bengaluru,,9800,Critical,3650,SUP008,late_shipment,synthetic_demo
+CEL001,Li-ion cell module (16 cells),Battery,Chennai,850760,7400,Critical,730,SUP010,port_disruption,synthetic_demo
+CHG001,On-board charger,Electronics,Pune,,5100,Medium,3650,SUP013,missing_data,synthetic_demo

@@ -1,0 +1,4 @@
+{"elapsedTime": "0.1 secs", "count": 2, "data": [
+ {"typeCode": "C", "freqCode": "M", "refPeriodId": 20260601, "refYear": 2026, "refMonth": 6, "period": "202606", "reporterCode": 699, "reporterDesc": "India", "flowCode": "M", "flowDesc": "Import", "partnerCode": 156, "partnerDesc": "China", "cmdCode": "850760", "cmdDesc": "Lithium-ion accumulators (fixture)", "qtyUnitCode": 5, "qtyUnitAbbr": "u", "qty": 1000.0, "netWgt": 2500.0, "primaryValue": 123456.0},
+ {"typeCode": "C", "freqCode": "M", "refPeriodId": 20260601, "refYear": 2026, "refMonth": 6, "period": "202606", "reporterCode": 699, "reporterDesc": "India", "flowCode": "M", "flowDesc": "Import", "partnerCode": 410, "partnerDesc": "Rep. of Korea", "cmdCode": "850760", "cmdDesc": "Lithium-ion accumulators (fixture)", "qtyUnitCode": 5, "qtyUnitAbbr": "u", "qty": 200.0, "netWgt": 400.0, "primaryValue": 34567.0}
+], "error": ""}

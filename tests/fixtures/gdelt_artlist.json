@@ -1,0 +1,5 @@
+{"articles": [
+ {"url": "https://example.org/fixture/pune-transport-strike", "url_mobile": "", "title": "Transport workers announce three-day strike in Pune (fixture)", "seendate": "20261127T061500Z", "socialimage": "", "domain": "example.org", "language": "English", "sourcecountry": "India"},
+ {"url": "https://example.org/fixture/jnpt-congestion", "url_mobile": "", "title": "Port congestion at JNPT delays vessels (fixture)", "seendate": "20261127T081500Z", "socialimage": "", "domain": "example.org", "language": "English", "sourcecountry": "India"},
+ {"url": "https://example.org/fixture/scooter-launch", "url_mobile": "", "title": "Company unveils new scooter model (fixture)", "seendate": "20261127T091500Z", "socialimage": "", "domain": "example.org", "language": "English", "sourcecountry": "India"}
+]}

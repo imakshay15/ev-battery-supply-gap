@@ -1,0 +1,14 @@
+supplier_id,supplier_name,product_id,country,origin_city,destination_port,contract_lead_time_days,monthly_capacity_units,unit_cost_inr,declared_reliability,is_preferred,provenance
+SUP001,VoltLogic Electronics (fictional),BMS001,China,Shenzhen,JNPT,18,50000,4500,0.91,True,synthetic_demo
+SUP002,Kaveri Embedded Systems (fictional),BMS001,India,Bengaluru,,11,12000,5200,0.89,False,synthetic_demo
+SUP003,HanRiver Controls (fictional),BMS001,South Korea,Busan,JNPT,22,20000,4900,0.94,False,synthetic_demo
+SUP004,Eastgate Cell Packs (fictional),BAT001,China,Ningbo,JNPT,25,60000,38000,0.9,True,synthetic_demo
+SUP005,Pearl Delta Energy (fictional),BAT001,China,Shenzhen,JNPT,28,30000,37000,0.86,False,synthetic_demo
+SUP006,Coromandel Drives (fictional),MCU001,India,Chennai,,7,20000,6200,0.95,True,synthetic_demo
+SUP007,Formosa Motion (fictional),MCU001,Taiwan,Taichung,Chennai,21,15000,5800,0.92,False,synthetic_demo
+SUP008,Changjiang Motors (fictional),MTR001,China,Changzhou,Chennai,24,25000,9800,0.84,True,synthetic_demo
+SUP009,Sahyadri E-Motors (fictional),MTR001,India,Pune,,10,6000,11200,0.9,False,synthetic_demo
+SUP010,Hanbit Cell Co (fictional),CEL001,South Korea,Ulsan,Chennai,25,60000,7400,0.93,True,synthetic_demo
+SUP011,Seto Battery Works (fictional),CEL001,Japan,Osaka,Chennai,30,25000,8100,0.96,False,synthetic_demo
+SUP012,Lingnan Cells (fictional),CEL001,China,Huizhou,Chennai,22,40000,6900,0.85,False,synthetic_demo
+SUP013,Deccan Power Electronics (fictional),CHG001,India,Pune,,8,10000,5100,0.93,True,synthetic_demo

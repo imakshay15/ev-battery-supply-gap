@@ -126,7 +126,7 @@ def risk_score(gap_ratio: float, lead_time_breach: bool | None, import_concentra
 
     Missing inputs (None) are left out and the remaining weights are re-scaled, so the
     score never pretends to know something it was not given. The weights are design
-    choices, not measured values. Edit config/risk_weights.yaml to change them.
+    choices, not measured values. Edit [risk_weights] in config/policy.toml to change them.
     """
     w = dict(weights or DEFAULT_WEIGHTS)
     parts = {
@@ -143,3 +143,79 @@ def risk_score(gap_ratio: float, lead_time_breach: bool | None, import_concentra
     return {"formula_id": "RS-1", "score": score, "used_inputs": sorted(used),
             "missing_inputs": sorted(set(parts) - set(used)), "weights": w, "components": parts,
             "note": "Heuristic score, not a probability. Weights are design choices."}
+
+
+# --- product-level risk (RS-2) and its inputs ---------------------------------------------
+DEFAULT_PRODUCT_WEIGHTS = {"gap_ratio": 0.30, "lead_time_breach": 0.15, "import_concentration": 0.20,
+                           "disruption": 0.10, "port_delay": 0.15, "weather": 0.10}
+WEATHER_SCORE = {"Low": 0.0, "Medium": 0.5, "High": 1.0}
+
+# India Meteorological Department 24-hour rainfall categories (mm): heavy 64.5-115.5,
+# very heavy 115.6-204.4, extremely heavy >= 204.5. Used by rule WX-1.
+IMD_HEAVY_MM, IMD_VERY_HEAVY_MM = 64.5, 115.6
+
+
+def weighted_heuristic(parts: dict[str, float | None], weights: dict[str, float], formula_id: str) -> dict:
+    """Weighted mean of 0-1 parts. None parts are dropped and the weights re-scaled (never guessed)."""
+    clipped = {k: (None if v is None else min(1.0, max(0.0, float(v)))) for k, v in parts.items()}
+    used = {k: v for k, v in clipped.items() if v is not None and weights.get(k, 0) > 0}
+    missing = sorted(k for k, v in clipped.items() if v is None)
+    if not used:
+        return {"formula_id": formula_id, "score": None, "used_inputs": [], "missing_inputs": missing,
+                "weights": dict(weights), "components": clipped}
+    total_w = sum(weights[k] for k in used)
+    score = sum(weights[k] * v for k, v in used.items()) / total_w
+    contributions = {k: weights[k] * v / total_w for k, v in used.items()}
+    return {"formula_id": formula_id, "score": score, "used_inputs": sorted(used), "missing_inputs": missing,
+            "weights": dict(weights), "components": clipped, "contributions": contributions,
+            "note": "Heuristic score, not a probability. Weights are design choices in config/policy.toml."}
+
+
+def product_risk_score(gap_ratio, lead_time_breach, import_concentration, disruption_score, port_delay_score,
+                       weather_score, weights: dict | None = None) -> dict:
+    """RS-2: RS-1 extended with port delay and weather. Same missing-input rule."""
+    parts = {"gap_ratio": gap_ratio,
+             "lead_time_breach": None if lead_time_breach is None else (1.0 if lead_time_breach else 0.0),
+             "import_concentration": import_concentration, "disruption": disruption_score,
+             "port_delay": port_delay_score, "weather": weather_score}
+    return weighted_heuristic(parts, weights or DEFAULT_PRODUCT_WEIGHTS, "RS-2")
+
+
+def risk_band(score: float | None, high: float = 0.6, medium: float = 0.35) -> str:
+    if score is None:
+        return "Unknown"
+    return "High" if score >= high else "Medium" if score >= medium else "Low"
+
+
+def weather_severity(rainfall_mm: float | None, wind_kmh: float | None, flood_alert: int | None = None,
+                     cyclone_alert: int | None = None) -> str | None:
+    """WX-1: High if a flood or cyclone alert is set or rain >= 115.6 mm (IMD 'very heavy');
+    Medium if rain >= 64.5 mm (IMD 'heavy') or wind >= 62 km/h (Beaufort gale); otherwise Low.
+    Returns None when neither rain nor wind is known."""
+    if flood_alert or cyclone_alert:
+        return "High"
+    if rainfall_mm is None and wind_kmh is None:
+        return None
+    if rainfall_mm is not None and rainfall_mm >= IMD_VERY_HEAVY_MM:
+        return "High"
+    if (rainfall_mm is not None and rainfall_mm >= IMD_HEAVY_MM) or (wind_kmh is not None and wind_kmh >= 62):
+        return "Medium"
+    return "Low"
+
+
+def expected_delay_days(port_delay_hours: float | None) -> float:
+    """ED-1: whole days of extra delay for a shipment through a port = ceil(latest vessel delay hours / 24).
+    No port (domestic road supply) or no port data gives 0 extra days, and the tools say which."""
+    import math
+    if port_delay_hours is None or port_delay_hours <= 0:
+        return 0.0
+    return float(math.ceil(port_delay_hours / 24.0))
+
+
+def port_delay_score(port_delay_hours: float | None, scale_hours: float = 72.0) -> float | None:
+    """PD-1: min(1, delay hours / scale). 72 hours (3 days) or more counts as 1.0."""
+    if port_delay_hours is None:
+        return None
+    if scale_hours <= 0:
+        raise InputError("scale_hours must be positive.")
+    return min(1.0, max(0.0, port_delay_hours) / scale_hours)
