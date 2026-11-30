@@ -9,5 +9,6 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 mkdir -p "$(dirname "$out")"
 git archive --format=tar.gz -o "$out" HEAD -- src jobs config data docker scripts requirements*.txt pyproject.toml README.md
-(cd "$(dirname "$out")" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
+if command -v sha256sum >/dev/null; then SUM="sha256sum"; else SUM="shasum -a 256"; fi
+(cd "$(dirname "$out")" && $SUM "$(basename "$out")" > "$(basename "$out").sha256")
 echo "$out ($(du -h "$out" | cut -f1)), sha256 $(cut -d' ' -f1 "$out.sha256")"

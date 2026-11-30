@@ -20,3 +20,4 @@ infra/terraform/build/
 infra/terraform/terraform.tfvars
 data/events/*.jsonl
 data/events/stream_out/
+deploy-logs/
