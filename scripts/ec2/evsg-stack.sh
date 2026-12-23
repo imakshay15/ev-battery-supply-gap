@@ -14,6 +14,8 @@ case "${1:-up}" in
   up)    "${compose[@]}" up -d --remove-orphans; "${compose[@]}" ps ;;
   down)  "${compose[@]}" down ;;
   ps)    "${compose[@]}" ps ;;
-  build) "${compose[@]}" build ;;
+  # Plain `docker build`: `compose build` needs buildx >= 0.17, which Amazon Linux's Docker package does
+  # not ship. The Dockerfile uses no BuildKit-only syntax, so the classic builder gives the same image.
+  build) docker build --pull -t evsg:local -f docker/Dockerfile . ;;
   *)     echo "usage: $0 up|down|ps|build"; exit 2 ;;
 esac

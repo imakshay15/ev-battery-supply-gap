@@ -3,8 +3,9 @@
 FROM python:3.12-slim-bookworm
 
 # PySpark 4 needs Java 17 or 21. Debian bookworm's default JRE is OpenJDK 17.
+# p7zip-full: the Eurostat Comext bulk files are .7z archives (evsg.untrade.comext).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends default-jre-headless curl \
+    && apt-get install -y --no-install-recommends default-jre-headless curl p7zip-full \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

@@ -166,7 +166,17 @@ def trade_dependency(spark, silver, gold) -> dict:
 
 
 # 06 ---------------------------------------------------------------------------------------------------
-def disruption_features(spark, silver, gold, as_of: date, scale: float = 3.0, lookback_days: int = 30) -> dict:
+def news_window_end(as_of: date, today: date | None = None) -> date:
+    """News is real and arrives every day, so its window ends today (EVSG_NEWS_AS_OF for repeatable runs),
+    never before the OEM as-of date. The synthetic OEM tables keep their own as-of date."""
+    env = os.environ.get("EVSG_NEWS_AS_OF")
+    today = date.fromisoformat(env) if env else (today or date.today())
+    return max(as_of, today)
+
+
+def disruption_features(spark, silver, gold, as_of: date, scale: float = 3.0, lookback_days: int = 30,
+                        news_until: date | None = None) -> dict:
+    news_until = news_until or news_window_end(as_of)
     news = rd(spark, silver, "silver_news_items")
     ev = (news.withColumn("ev", classify_udf(F.concat_ws(". ", F.col("title"), F.col("text"))))
               .filter(F.col("ev.event_type").isNotNull())
@@ -179,9 +189,11 @@ def disruption_features(spark, silver, gold, as_of: date, scale: float = 3.0, lo
 
     sev_w = F.coalesce(*[F.when(F.col("severity") == k, F.lit(v)) for k, v in SEVERITY_WEIGHT.items()], F.lit(0.0))
     day = F.to_date("published_at")
-    win = ev.filter((day <= F.lit(as_of)) & (day > F.date_sub(F.lit(as_of), lookback_days)) & F.col("location").isNotNull())
+    win = ev.filter((day <= F.lit(news_until)) & (day > F.date_sub(F.lit(news_until), lookback_days)) & F.col("location").isNotNull())
+    nday = F.to_date("published_at")
+    headlines = news.filter((nday <= F.lit(news_until)) & (nday > F.date_sub(F.lit(news_until), lookback_days))).count()
     agg = win.groupBy("location").agg(
-        F.sum(F.when(day > F.date_sub(F.lit(as_of), 7), 1).otherwise(0)).alias("events_7d"),
+        F.sum(F.when(day > F.date_sub(F.lit(news_until), 7), 1).otherwise(0)).alias("events_7d"),
         F.count("*").alias(f"events_{lookback_days}d"),
         F.sum(F.when(F.col("severity") == "High", 1).otherwise(0)).alias(f"high_severity_{lookback_days}d"),
         F.sum(sev_w).alias("weighted_events"),
@@ -192,7 +204,8 @@ def disruption_features(spark, silver, gold, as_of: date, scale: float = 3.0, lo
              .fillna({"events_7d": 0, f"events_{lookback_days}d": 0, f"high_severity_{lookback_days}d": 0, "weighted_events": 0.0})
              .withColumn("disruption_score", F.when(F.lit(has_news), F.least(F.lit(1.0), F.col("weighted_events") / scale)))
              .withColumn("data_quality", F.when(F.lit(has_news), F.lit("heuristic")).otherwise(F.lit("no_data")))
-             .withColumn("as_of_date", F.lit(as_of)).withColumn("lookback_days", F.lit(lookback_days)))
+             .withColumn("headlines_checked", F.lit(headlines).cast("long"))
+             .withColumn("as_of_date", F.lit(news_until)).withColumn("lookback_days", F.lit(lookback_days)))
     counts["gold_disruption_features"] = _save(out.orderBy("location"), gold, "gold_disruption_features")
     return counts
 

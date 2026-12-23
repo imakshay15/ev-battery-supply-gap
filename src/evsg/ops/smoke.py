@@ -58,17 +58,20 @@ def check_bucket(s3, bucket: str, rep: Report) -> None:
 
 
 def check_catalog(glue, database: str, crawler: str, rep: Report, wait_s: int = 900, sleep=time.sleep) -> None:
-    end = time.time() + wait_s
-    state = None
-    while time.time() < end:
-        c = glue.get_crawler(Name=crawler)["Crawler"]
-        state = c["State"]
-        if state == "READY":
-            break
-        sleep(15)
-    last = c.get("LastCrawl", {}) if state else {}
-    rep.add("glue crawler finished", state == "READY" and last.get("Status", "SUCCEEDED") == "SUCCEEDED",
-            f"state={state} last={last.get('Status')} {last.get('ErrorMessage', '')}")
+    if crawler:
+        end = time.time() + wait_s
+        state = None
+        while time.time() < end:
+            c = glue.get_crawler(Name=crawler)["Crawler"]
+            state = c["State"]
+            if state == "READY":
+                break
+            sleep(15)
+        last = c.get("LastCrawl", {}) if state else {}
+        rep.add("glue crawler finished", state == "READY" and last.get("Status", "SUCCEEDED") == "SUCCEEDED",
+                f"state={state} last={last.get('Status')} {last.get('ErrorMessage', '')}")
+    else:
+        rep.add("glue catalog mode", True, "direct: tables registered by the pipeline (no crawler)")
     tables = {t["Name"]: t for t in glue.get_tables(DatabaseName=database)["TableList"]}
     missing = EXPECTED_TABLES - set(tables)
     rep.add("glue expected tables", not missing, f"{len(tables)} tables; missing={sorted(missing)}")
@@ -180,7 +183,7 @@ def main() -> None:
         except Exception as exc:  # noqa: BLE001
             rep.add("pipeline run manifest", False, str(exc)[:150])
     if "glue" not in a.skip:
-        check_catalog(session.client("glue"), o["glue_database"], o["glue_crawler_name"], rep)
+        check_catalog(session.client("glue"), o["glue_database"], o.get("glue_crawler_name") or "", rep)
     if "athena" not in a.skip:
         athena = session.client("athena")
         check_workgroup(athena, o["athena_workgroup"], rep)

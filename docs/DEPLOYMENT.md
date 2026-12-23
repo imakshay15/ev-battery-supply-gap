@@ -47,6 +47,15 @@ Then confirm the "AWS Notification - Subscription Confirmation" e-mail (otherwis
 The EC2 user data installs Docker and the Compose plugin (checksum-verified), writes `/etc/evsg/evsg.env` (names
 only, no secrets), installs `evsg-stack.service` and `evsg-pipeline-on-boot.service`, and waits for a release.
 
+### If Glue says "Account ... is denied access"
+
+Some new AWS accounts may not yet use Glue crawlers: `CreateSecurityConfiguration` / `CreateCrawler` fail with
+`AccessDeniedException: Account <id> is denied access`, while the Glue Data Catalog itself (databases, tables) works.
+Set `catalog_mode = "direct"` in `terraform.tfvars`, then plan and apply again. No crawler or security configuration
+is created; the pipeline registers one Glue table per Gold folder from the Parquet schema (CreateTable/UpdateTable,
+limited by IAM to the project's Gold database) and only when the schema changes. Athena queries are unchanged and the
+crawler cost line drops to 0. Switch back to `"crawler"` later if you prefer (AWS Support can enable Glue for the account).
+
 ## 3. Optional secrets (Parameter Store SecureString; never in files or Terraform state)
 ```bash
 # MCP HTTP transport token (needed only for the remote MCP endpoint)
@@ -75,7 +84,8 @@ If the host is stopped, the release is uploaded and installed at the next boot.
 ```bash
 scripts/run_pipeline.sh first-run
 ```
-Expected in the output: `"status": "success"`, `"crawler": "started"`, `"crawler_reason": "first publish"`.
+Expected in the output: `"status": "success"`, `"crawler": "started"`, `"crawler_reason": "first publish"`
+(with `catalog_mode = "direct"`: `"catalog_mode": "direct"` and `"catalog": {"created": [...21 gold tables...]}`).
 Trigger the scheduled ingest by hand (the schedule runs daily at 06:30 IST):
 ```bash
 aws lambda invoke --function-name ev-supply-gap-ingest --cli-binary-format raw-in-base64-out \

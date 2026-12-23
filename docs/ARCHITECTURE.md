@@ -41,7 +41,7 @@ Gold (local copy on the host / synced to a laptop) -> MCP server (read-only tool
 | news-consumer | Batch by size/time, write one JSONL object per partition named by offset range, **then** commit; poison messages go to `quarantine/news_stream/` | Classification (done in Spark job 06) |
 | S3 | Bronze (immutable raw), Silver, Gold, quarantine, metadata (manifests, quality reports, run manifests, schema fingerprint), Athena results, deployments | Compute |
 | PySpark (local mode) | Jobs 01-08 on one host | Being a distributed cluster: one EC2 host is single-node Spark |
-| Glue crawler | Catalog `gold/` (table level 3: one table per folder); runs only after a successful publish with a schema change | ETL |
+| Glue crawler | Catalog `gold/` (table level 3: one table per folder); runs only after a successful publish with a schema change. With `catalog_mode = "direct"` there is no crawler: the pipeline registers the same tables from the Parquet schema | ETL |
 | Athena | SQL on Gold (`athena_sql/` saved queries) | Serving the dashboard |
 | MCP server | 14 read-only tools over Gold; each answer has data, provenance, data quality, formula id, caveats | Calculating in the LLM, writing data, ordering |
 | Dashboard | Decision scenario, product risk, disruptions/ports/weather, market, imports, data quality and freshness | Hiding labels |

@@ -158,9 +158,9 @@ variable "log_retention_days" {
 }
 
 variable "athena_bytes_scanned_cutoff" {
-  description = "Per-query scan limit for the Athena workgroup in bytes (minimum 10 MB). Default 100 MB: the Gold tables are a few MB."
+  description = "Per-query scan limit for the Athena workgroup in bytes (minimum 10 MB). Default 2 GiB (at most about US$0.01 per query): the Gold tables are a few MB, the UN_TRADE Comext table is a few GB."
   type        = number
-  default     = 104857600
+  default     = 2147483648
 
   validation {
     condition     = var.athena_bytes_scanned_cutoff >= 10485760
@@ -189,4 +189,50 @@ variable "force_destroy_bucket" {
   description = "false (default) makes terraform destroy fail while the bucket holds data, so data is never deleted by accident. Set true only after taking a backup and deciding to delete everything."
   type        = bool
   default     = false
+}
+
+variable "catalog_mode" {
+  description = <<-EOT
+    How Gold tables get into the Glue Data Catalog for Athena.
+    "crawler": a Glue crawler (with a security configuration) runs after a Gold schema change.
+    "direct":  no crawler; the pipeline creates/updates one Glue table per Gold folder from the Parquet
+               schema. Use this when the account is not allowed to use Glue crawlers (new accounts can get
+               "AccessDeniedException: Account ... is denied access" from CreateSecurityConfiguration/CreateCrawler).
+  EOT
+  type        = string
+  default     = "crawler"
+
+  validation {
+    condition     = contains(["crawler", "direct"], var.catalog_mode)
+    error_message = "catalog_mode must be \"crawler\" or \"direct\"."
+  }
+}
+
+# ----------------------------------------------------------------------------- UN_TRADE_BIG_DATA
+variable "untrade_comtrade_schedule" {
+  description = "Schedule for the UN_TRADE Comtrade Lambda (period = the month six months back). Empty string disables the schedule; the Lambda can still be run by hand."
+  type        = string
+  default     = "cron(0 8 6 * ? *)"
+}
+
+variable "untrade_comtrade_period" {
+  description = "Default YYYYMM period of the UN_TRADE Comtrade Lambda when an invocation gives none (the project's own default)."
+  type        = string
+  default     = "202501"
+
+  validation {
+    condition     = can(regex("^[0-9]{6}$", var.untrade_comtrade_period))
+    error_message = "untrade_comtrade_period must be YYYYMM."
+  }
+}
+
+variable "untrade_comtrade_flow" {
+  description = "Trade flow for the UN_TRADE Comtrade Lambda: X (US exports, the project's default) or M (US imports)."
+  type        = string
+  default     = "X"
+
+  validation {
+    condition     = contains(["X", "M"], var.untrade_comtrade_flow)
+    error_message = "untrade_comtrade_flow must be X or M."
+  }
 }

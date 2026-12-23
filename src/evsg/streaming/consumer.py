@@ -99,14 +99,17 @@ def batch_key(prefix: str, topic: str, partition: int, first: int, last: int, da
 def consume_to_sink(consumer, sink, prefix: str = "bronze/news_stream", max_batch: int = 500,
                     max_wait_s: float = 60.0, poll_timeout: float = 1.0, should_stop=lambda: False,
                     clock=time.monotonic, today=None, max_batches: int | None = None,
-                    idle_stop_s: float | None = None) -> dict:
+                    idle_stop_s: float | None = None, quarantine_prefix: str = "quarantine/news_stream",
+                    compress: bool = False) -> dict:
     """Poll forever (or until should_stop / max_batches). A batch is flushed when it reaches max_batch
     messages or max_wait_s seconds. Flush = write one JSONL object per partition to the sink, THEN commit
     offsets synchronously. If a write fails the exception propagates and nothing is committed, so the
     restarted consumer reads the same messages again (at-least-once; Silver de-duplicates by event_id).
     Messages that are not valid JSON go to quarantine/ instead of blocking the partition.
     idle_stop_s: stop after this many seconds without a message (for one-shot runs and tests).
-    The service on EC2 leaves it unset and runs until SIGTERM."""
+    The service on EC2 leaves it unset and runs until SIGTERM.
+    compress: gzip each object and add .gz to its key (Spark and Athena read .jsonl.gz directly)."""
+    import gzip
     from collections import OrderedDict
     from datetime import datetime, timezone
     today = today or (lambda: datetime.now(timezone.utc).date().isoformat())
@@ -130,12 +133,14 @@ def consume_to_sink(consumer, sink, prefix: str = "bronze/news_stream", max_batc
             if good:
                 body = "".join(json.dumps(e, ensure_ascii=False) + "\n" for _, e, _ in good).encode()
                 key = batch_key(prefix, topic, part, first, last, day)
-                outcome = sink.put_if_absent(key, body, "application/x-ndjson")
+                if compress:
+                    body, key = gzip.compress(body, mtime=0), key + ".gz"
+                outcome = sink.put_if_absent(key, body, "application/gzip" if compress else "application/x-ndjson")
                 stats["objects"].append({"key": key, "events": len(good), "write": outcome})
                 stats["written_events"] += len(good)
             if bad:
                 body = "".join(json.dumps({"offset": o, "raw": raw}) + "\n" for o, _, raw in bad).encode()
-                sink.put_if_absent(batch_key("quarantine/news_stream", topic, part, first, last, day), body)
+                sink.put_if_absent(batch_key(quarantine_prefix, topic, part, first, last, day), body)
         consumer.commit(asynchronous=False)       # only after every object above is stored
         stats["commits"] += 1
         stats["batches"] += 1

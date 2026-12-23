@@ -90,14 +90,45 @@ services:
     environment:
       LAKE_BUCKET: ${LAKE_BUCKET:-}
       GLUE_CRAWLER: ${GLUE_CRAWLER:-}
+      GLUE_DATABASE: ${GLUE_DATABASE:-}
       EVSG_SPARK_DRIVER_MEMORY: "2g"
     command: ["python", "-m", "evsg.pipeline", "all"]
+    restart: "no"
+    mem_limit: 3g
+
+  # UN_TRADE_BIG_DATA run (scripts/ec2/evsg-untrade-run.sh): procurement CSV -> Kafka -> S3, Spark Bronze -> Silver
+  untrade:
+    <<: *app
+    profiles: ["jobs"]
+    environment:
+      LAKE_BUCKET: ${LAKE_BUCKET:-}
+      GLUE_DATABASE: ${GLUE_DATABASE:-}
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+      EVSG_SPARK_DRIVER_MEMORY: "2g"
+    command: ["python", "-m", "evsg.untrade.run"]
     restart: "no"
     mem_limit: 3g
 
   dashboard:
     <<: *app
     ports: ["${DASHBOARD_BIND:-127.0.0.1}:8501:8501"]
+    # visual system: docs/DESIGN.md (white/parchment canvases, one blue accent, system SF Pro type);
+    # the rest of the styling is in src/evsg/dashboard/theme.py
+    environment:
+      STREAMLIT_THEME_BASE: "light"
+      STREAMLIT_THEME_PRIMARY_COLOR: "#0066cc"
+      STREAMLIT_THEME_BACKGROUND_COLOR: "#ffffff"
+      STREAMLIT_THEME_SECONDARY_BACKGROUND_COLOR: "#f5f5f7"
+      STREAMLIT_THEME_TEXT_COLOR: "#1d1d1f"
+      STREAMLIT_THEME_LINK_COLOR: "#0066cc"
+      STREAMLIT_THEME_BORDER_COLOR: "#e0e0e0"
+      STREAMLIT_THEME_BASE_RADIUS: "12px"
+      STREAMLIT_THEME_BUTTON_RADIUS: "full"
+      STREAMLIT_THEME_SHOW_SIDEBAR_BORDER: "false"
+      STREAMLIT_THEME_FONT: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Arial, sans-serif'
+      STREAMLIT_THEME_HEADING_FONT: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", Arial, sans-serif'
+      STREAMLIT_THEME_HEADING_FONT_WEIGHTS: "600"
+      STREAMLIT_CLIENT_TOOLBAR_MODE: "viewer"
     command: ["streamlit", "run", "src/evsg/dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0",
               "--server.headless=true", "--browser.gatherUsageStats=false"]
     restart: unless-stopped

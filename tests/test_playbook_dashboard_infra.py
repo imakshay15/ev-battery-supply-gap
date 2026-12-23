@@ -47,7 +47,8 @@ def test_dashboard_runs_on_every_page_without_errors(monkeypatch, pipeline_run, 
     at = AppTest.from_file(str(ROOT / "src" / "evsg" / "dashboard" / "app.py"), default_timeout=120).run()
     assert not at.exception and not at.error
     assert ("Supply gap (units)", "13,000") in [(m.label, m.value) for m in at.metric]
-    for page in ("Product supply risk", "Disruptions, ports and weather", "Market demand", "Import dependency", "Data quality"):
+    for page in ("Product supply risk", "Disruptions, ports and weather", "Market demand", "Import dependency",
+                 "Trade data lake", "Data quality"):
         at.sidebar.radio[0].set_value(page).run()
         assert not at.exception, page
         assert not at.error, page

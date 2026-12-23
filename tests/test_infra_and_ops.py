@@ -164,6 +164,10 @@ def test_smoke_catalog_and_workgroup_checks(aws):
     rep2 = Report()
     check_catalog(glue, "db", "c", rep2, wait_s=5, sleep=lambda s: None)
     assert ("glue no stray tables", "FAIL") in [(n, s) for n, s, _ in rep2.rows]
+    rep_direct = Report()                                   # direct catalog mode: no crawler to wait for
+    glue.delete_table(DatabaseName="db", Name="_csv")
+    check_catalog(glue, "db", "", rep_direct, wait_s=5, sleep=lambda s: None)
+    assert not rep_direct.failed and rep_direct.rows[0][0] == "glue catalog mode", rep_direct.rows
     athena = aws.client("athena", region_name="ap-south-1")
     athena.create_work_group(Name="wg", Configuration={"ResultConfiguration": {"OutputLocation": "s3://b/athena-results/",
                              "EncryptionConfiguration": {"EncryptionOption": "SSE_S3"}}, "EnforceWorkGroupConfiguration": True,
@@ -171,3 +175,11 @@ def test_smoke_catalog_and_workgroup_checks(aws):
     rep3 = Report()
     check_workgroup(athena, "wg", rep3)
     assert not rep3.failed, rep3.rows
+
+
+def test_pipeline_container_gets_the_catalog_settings():
+    """Both catalog modes need their setting inside the pipeline container (crawler name or database)."""
+    import yaml
+    aws = yaml.safe_load((ROOT / "docker" / "docker-compose.aws.yml").read_text())
+    env = aws["services"]["pipeline"]["environment"]
+    assert {"GLUE_CRAWLER", "GLUE_DATABASE", "LAKE_BUCKET"} <= set(env)

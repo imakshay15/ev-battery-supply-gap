@@ -21,3 +21,9 @@ infra/terraform/terraform.tfvars
 data/events/*.jsonl
 data/events/stream_out/
 deploy-logs/
+.aws-evsg-process.config
+_to_delete/
+
+# macOS and editor clutter
+.DS_Store
+.Rhistory

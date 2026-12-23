@@ -7,6 +7,11 @@ tf() { terraform -chdir=infra/terraform output -raw "$1"; }
 BUCKET=$(tf lake_bucket); INSTANCE=$(tf ec2_instance_id); REGION=$(tf region); DOC=$(tf deploy_document); LOG=$(tf ssm_log_group)
 VERSION="${1:-$(git rev-parse --short HEAD)-$(date -u +%Y%m%dT%H%M%SZ)}"
 scripts/bundle.sh "dist/evsg-bundle.tgz"
+# Host scripts travel with the release: the deploy document copies deployments/host/ before it runs them.
+# Same objects and content type as Terraform's aws_s3_object.host_scripts, so Terraform sees no drift.
+for f in scripts/ec2/*.sh; do
+  aws s3 cp --only-show-errors --region "$REGION" --content-type text/x-shellscript "$f" "s3://$BUCKET/deployments/host/$(basename "$f")"
+done
 aws s3 cp --only-show-errors --region "$REGION" dist/evsg-bundle.tgz "s3://$BUCKET/deployments/releases/$VERSION/evsg-bundle.tgz"
 aws s3 cp --only-show-errors --region "$REGION" dist/evsg-bundle.tgz.sha256 "s3://$BUCKET/deployments/releases/$VERSION/evsg-bundle.tgz.sha256"
 echo "$VERSION" | aws s3 cp --only-show-errors --region "$REGION" - "s3://$BUCKET/deployments/current.txt"

@@ -14,6 +14,8 @@ x-aws-env: &aws-env
   AWS_DEFAULT_REGION: ${AWS_REGION}
   LAKE_BUCKET: ${LAKE_BUCKET}
   GLUE_CRAWLER: ${GLUE_CRAWLER}
+  GLUE_DATABASE: ${GLUE_DATABASE}       # direct catalog mode registers Gold tables here
+  ATHENA_WORKGROUP: ${ATHENA_WORKGROUP}
 
 services:
   kafka:
@@ -32,6 +34,12 @@ services:
     logging: *aws-logging
     environment:
       <<: *aws-env
+      EVSG_SPARK_DRIVER_MEMORY: "2g"
+  untrade:
+    logging: *aws-logging
+    environment:
+      <<: *aws-env
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
       EVSG_SPARK_DRIVER_MEMORY: "2g"
   dashboard:
     logging: *aws-logging

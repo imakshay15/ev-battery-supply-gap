@@ -82,6 +82,18 @@ terraform apply tfplan
 cd ../.. && scripts/initial_load.sh && scripts/deploy.sh && scripts/run_pipeline.sh && scripts/smoke_test.sh
 ```
 
+From a Mac, `scripts/mac_deploy.sh` does all of this with checks (plan, type `apply`, release, smoke test), and
+`scripts/mac_deploy.sh destroy` removes everything again (it lists what will be deleted and asks first).
+
+## UN_TRADE big-data extension
+
+The UN_TRADE project (Databricks notebooks, Kafka producer and consumer, UN Comtrade Lambda) runs on the same stack:
+63 million rows in S3 (Eurostat Comext, 12 months, 60.5 M rows; UN Comtrade bulk 550,717 rows; VAHAN and TradeStat;
+synthetic OEM tables and a 300,000-event procurement stream through Kafka), converted with Spark and queried with
+Athena (Glue database `<project>_untrade`, 16 tables, each labelled public or synthetic). See
+[docs/UNTRADE.md](docs/UNTRADE.md). The dashboard follows the visual system in [docs/DESIGN.md](docs/DESIGN.md) and
+has a "Trade data lake" page with live Athena queries.
+
 ## Repository map
 
 ```
@@ -98,8 +110,10 @@ src/evsg/news        rule-based event classifier                                
 src/evsg/streaming   Kafka producer, consumer (to S3), GDELT poller  tests/         unit, integration, broker, moto-AWS,
 src/evsg/storage.py  S3 <-> local sync; aws_pipeline.py orchestrator                infrastructure policy
 src/evsg/mcp_server  14 read-only tools, stdio + token HTTP
-src/evsg/dashboard   Streamlit app (6 pages)
+src/evsg/dashboard   Streamlit app (7 pages)
 src/evsg/ops         deployed-stack smoke test
+src/evsg/untrade     UN_TRADE: staging, Kafka stream, Spark jobs, Comext
+lambdas/             UN Comtrade Lambda (UN_TRADE)
 ```
 
 ## What is and is not finished

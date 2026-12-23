@@ -53,7 +53,12 @@ resource "aws_iam_role_policy" "glue_gold_read" {
   policy = data.aws_iam_policy_document.glue_gold_read.json
 }
 
+locals {
+  use_crawler = var.catalog_mode == "crawler"
+}
+
 resource "aws_glue_security_configuration" "crawler" {
+  count = local.use_crawler ? 1 : 0
   #checkov:skip=CKV_AWS_99:S3 encryption is on; CloudWatch and bookmark encryption need a customer KMS key (cost) and protect nothing sensitive here.
   name = "${local.name}-crawler-security"
   encryption_configuration {
@@ -70,11 +75,12 @@ resource "aws_glue_security_configuration" "crawler" {
 }
 
 resource "aws_glue_crawler" "gold" {
+  count                  = local.use_crawler ? 1 : 0
   name                   = "${local.name}-gold-crawler"
   database_name          = aws_glue_catalog_database.gold.name
   role                   = aws_iam_role.glue.arn
   description            = "Started by the pipeline after a successful Gold publish. No schedule of its own."
-  security_configuration = aws_glue_security_configuration.crawler.name
+  security_configuration = aws_glue_security_configuration.crawler[0].name
 
   s3_target {
     path       = "s3://${aws_s3_bucket.lake.bucket}/gold/"

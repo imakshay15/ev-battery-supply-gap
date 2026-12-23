@@ -52,6 +52,8 @@ data "aws_iam_policy_document" "ec2_access" {
     resources = [
       "${local.bucket_arn}/silver/*", "${local.bucket_arn}/gold/*", "${local.bucket_arn}/quarantine/*",
       "${local.bucket_arn}/metadata/*", "${local.bucket_arn}/bronze/news_stream/*", "${local.bucket_arn}/athena-results/*",
+      "${local.bucket_arn}/bronze/untrade/procurement_stream/*", # UN_TRADE Kafka consumer output
+      "${local.bucket_arn}/bronze/untrade/comext/*",             # UN_TRADE Eurostat Comext monthly files
     ]
   }
 
@@ -61,10 +63,38 @@ data "aws_iam_policy_document" "ec2_access" {
     resources = ["${local.bucket_arn}/silver/*", "${local.bucket_arn}/gold/*", "${local.bucket_arn}/quarantine/*"]
   }
 
+  dynamic "statement" {
+    for_each = local.use_crawler ? [1] : []
+    content {
+      sid       = "RefreshCatalog"
+      actions   = ["glue:StartCrawler", "glue:GetCrawler"]
+      resources = [aws_glue_crawler.gold[0].arn]
+    }
+  }
+
+  # Direct mode: the pipeline registers the Gold tables itself (only in the project's Gold database).
+  dynamic "statement" {
+    for_each = local.use_crawler ? [] : [1]
+    content {
+      sid     = "RegisterGoldTables"
+      actions = ["glue:CreateTable", "glue:UpdateTable"]
+      resources = [
+        "arn:${data.aws_partition.current.partition}:glue:${var.aws_region}:${local.account_id}:catalog",
+        aws_glue_catalog_database.gold.arn,
+        "arn:${data.aws_partition.current.partition}:glue:${var.aws_region}:${local.account_id}:table/${aws_glue_catalog_database.gold.name}/*",
+      ]
+    }
+  }
+
+  # UN_TRADE: the host registers its Silver tables in the project's untrade database only.
   statement {
-    sid       = "RefreshCatalog"
-    actions   = ["glue:StartCrawler", "glue:GetCrawler"]
-    resources = ["arn:${data.aws_partition.current.partition}:glue:${var.aws_region}:${local.account_id}:crawler/${aws_glue_crawler.gold.name}"]
+    sid     = "UntradeCatalog"
+    actions = ["glue:GetDatabase", "glue:GetTable", "glue:GetTables", "glue:CreateTable", "glue:UpdateTable"]
+    resources = [
+      "arn:${data.aws_partition.current.partition}:glue:${var.aws_region}:${local.account_id}:catalog",
+      aws_glue_catalog_database.untrade.arn,
+      "arn:${data.aws_partition.current.partition}:glue:${var.aws_region}:${local.account_id}:table/${aws_glue_catalog_database.untrade.name}/*",
+    ]
   }
 
   statement {
@@ -191,7 +221,7 @@ resource "aws_instance" "pipeline" {
     compose_version = var.compose_version
     compose_sha256  = var.compose_sha256
     project         = local.name
-    crawler         = aws_glue_crawler.gold.name
+    crawler         = local.use_crawler ? aws_glue_crawler.gold[0].name : ""
     app_log_group   = aws_cloudwatch_log_group.app.name
     mcp_token_param = "/${local.name}/mcp_token"
     athena_wg       = aws_athena_workgroup.main.name
@@ -204,7 +234,9 @@ resource "aws_instance" "pipeline" {
   user_data_replace_on_change = false
 
   lifecycle {
-    ignore_changes = [ami, user_data]
+    # associate_public_ip_address: AWS reports false while the instance is stopped (a stopped instance has no
+    # public IP). Without this, every plan made at night, after the auto-stop, would replace the server.
+    ignore_changes = [ami, user_data, associate_public_ip_address]
   }
 
   depends_on = [aws_s3_object.host_scripts]

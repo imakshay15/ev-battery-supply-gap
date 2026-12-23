@@ -14,7 +14,7 @@ aws s3 cp --only-show-errors "s3://$LAKE_BUCKET/deployments/releases/$v/evsg-bun
 aws s3 cp --only-show-errors "s3://$LAKE_BUCKET/deployments/releases/$v/evsg-bundle.tgz.sha256" "$tmp/"
 (cd "$tmp" && sha256sum -c evsg-bundle.tgz.sha256)
 dest="/opt/evsg/releases/$v"
-rm -rf "$dest.new" && mkdir -p "$dest.new" && tar -xzf "$tmp/evsg-bundle.tgz" -C "$dest.new"
+rm -rf "$dest.new" && mkdir -p "$dest.new" && tar --warning=no-unknown-keyword -xzf "$tmp/evsg-bundle.tgz" -C "$dest.new"  # macOS bundles carry xattr headers
 rm -rf "$dest" && mv "$dest.new" "$dest"
 ln -sfn "$dest" /opt/evsg/current
 /opt/evsg/bin/evsg-stack.sh build

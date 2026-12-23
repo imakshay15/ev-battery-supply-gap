@@ -45,7 +45,7 @@ output "deploy_document" {
 
 output "glue_crawler_name" {
   description = "Crawler that catalogs gold/."
-  value       = aws_glue_crawler.gold.name
+  value       = local.use_crawler ? aws_glue_crawler.gold[0].name : ""
 }
 
 output "glue_database" {
@@ -66,4 +66,29 @@ output "alerts_topic_arn" {
 output "ssm_log_group" {
   description = "CloudWatch log group with SSM command output (pipeline and deploy runs)."
   value       = aws_cloudwatch_log_group.ssm.name
+}
+
+output "catalog_mode" {
+  description = "crawler = Glue crawler refreshes the catalog; direct = the pipeline registers Gold tables itself."
+  value       = var.catalog_mode
+}
+
+output "untrade_glue_database" {
+  description = "Glue database of the UN_TRADE Silver tables (query it in Athena with the project workgroup)."
+  value       = aws_glue_catalog_database.untrade.name
+}
+
+output "untrade_run_document" {
+  description = "SSM document that runs the UN_TRADE stream + Spark job on the host."
+  value       = aws_ssm_document.untrade_run.name
+}
+
+output "untrade_comext_document" {
+  description = "SSM document that loads Eurostat Comext monthly files on the host."
+  value       = aws_ssm_document.untrade_comext.name
+}
+
+output "untrade_comtrade_lambda" {
+  description = "UN_TRADE Comtrade Lambda function name."
+  value       = aws_lambda_function.untrade_comtrade.function_name
 }

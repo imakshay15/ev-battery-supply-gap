@@ -1,5 +1,49 @@
 # Changelog
 
+
+## 1.3.0 — Dashboard redesign (2026-12-07)
+- New visual system after `docs/DESIGN.md`: white and parchment canvases, one near-black hero tile per page,
+  a single blue accent (#0066cc), system SF Pro type with tight display tracking, hairline cards, no shadows.
+  Streamlit theme in `docker-compose.yml` (STREAMLIT_THEME_*), the rest in `src/evsg/dashboard/theme.py`.
+- Comtrade Lambda: a run that would pass Lambda's 15-minute limit stops two minutes early, records where it
+  stopped and continues in a new invocation (counts carried over; final manifest status "complete").
+- EC2: `associate_public_ip_address` is ignored after creation. A stopped instance reports it as false, so a plan
+  made while the host was stopped replaced the server (happened on 2026-12-06 and 2026-12-07).
+- UN_TRADE Spark job: column names stay unique after snake_case (the Comtrade Lambda CSVs hold both
+  `partnerISO` from the API and its own `partner_iso`; the API one becomes `partner_iso_api`).
+- `scripts/mac_deploy.sh final`: release, Comtrade Lambda, UN_TRADE tables, Comext, EV smoke test and lake
+  verification in one run that stops at the first failure.
+- Disruption features: the news window ends today (never before the OEM as-of date; `EVSG_NEWS_AS_OF` for
+  repeatable runs) instead of on the synthetic OEM date, and the table records `headlines_checked`. The dashboard
+  says "news is loaded, N headlines checked, none matched" instead of "no news is loaded" when that is the case.
+- New page "Trade data lake": UN_TRADE row counts, GB in S3 and live Athena queries (EU imports by month, EU
+  lithium-ion battery imports by partner, the synthetic procurement stream), cached for six hours. Works on the
+  AWS host only; elsewhere it says so instead of showing numbers.
+
+## 1.2.0 — UN_TRADE_BIG_DATA on the same host (2026-12-06)
+- `src/evsg/untrade/`: the Databricks project runs on the EC2 host. `prepare.py` stages allow-listed data only
+  (no code, notes, `.env` or key files; credential-pattern scan), `stream.py` replays the procurement CSV through a
+  Kafka topic into `bronze/untrade/procurement_stream/`, `spark_job.py` ports the bronze/silver notebooks to Spark
+  local mode, `run.py` publishes `silver/untrade/<table>/` and registers the tables in the Glue database
+  `<project>_untrade` with each table's data origin (public or SYNTHETIC).
+- `lambdas/untrade_comtrade/`: the project's UN Comtrade Lambda, writing under `bronze/untrade/comtrade_api/`, monthly.
+- Terraform `untrade.tf`: Glue database, SSM document `<project>-untrade-run`, Lambda + schedule + error alarm,
+  saved Athena queries. Host IAM: write `bronze/untrade/procurement_stream/`, create/update tables in the untrade
+  database only.
+- `scripts/mac_deploy.sh untrade-upload | untrade-run | untrade-comtrade | untrade-verify`.
+- `src/evsg/untrade/comext.py`: Eurostat Comext monthly bulk files (EU trade, every CN8 product x partner), downloaded
+  by the host straight into `bronze/untrade/comext/` (7z + extracted CSV, ~400 MB per month), Spark to
+  `silver/untrade/comext_trade/period=YYYYMM/`, Glue table with partition projection; SSM document
+  `<project>-untrade-comext`, `scripts/mac_deploy.sh untrade-comext [months]`. Athena scan limit raised to 2 GiB.
+- `consume_to_sink` can gzip objects and take a quarantine prefix; `scripts/bundle.sh` also ships new files that git
+  does not ignore.
+## 1.1.2 — deploy fixes (2026-11-30)
+- `catalog_mode` ("crawler" | "direct"): accounts where Glue crawlers are denied register the Gold tables directly
+  from the Parquet schema (no crawler, no security configuration; IAM limited to the Gold database).
+- `scripts/mac_deploy.sh`: guided deployment from macOS (tools, `aws login`, plan, typed approval, deploy, smoke test).
+- `scripts/bundle.sh`: ships git-tracked files from the working tree (still never untracked/ignored files); no macOS
+  `._` metadata entries; works without GNU `sha256sum`.
+
 ## 1.1.0 — AWS MVP (2026-11-28)
 
 From local prototype to a deployable, testable AWS project. Nothing existing was removed except the heartbeat Lambda

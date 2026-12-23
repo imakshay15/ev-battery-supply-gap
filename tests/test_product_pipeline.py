@@ -227,12 +227,27 @@ def test_landing_payloads_feed_silver_and_disruption_features(spark, tmp_path):
     news = pd.read_parquet(silver / "silver_news_items")
     assert len(news) == 4                                                    # 3 GDELT (twice) + 1 stream (twice) -> de-duplicated
     assert set(news["provenance"]) == {"real_public", "synthetic_demo"}
-    disruption_features(spark, silver, gold, date(2026, 11, 27))
+    disruption_features(spark, silver, gold, date(2026, 11, 27), news_until=date(2026, 11, 27))
     ev = pd.read_parquet(gold / "gold_disruption_events")
     assert set(ev["location"]) == {"Pune", "JNPT", "Chennai"}
     feat = pd.read_parquet(gold / "gold_disruption_features").set_index("location")
     assert feat.loc["Pune", "disruption_score"] == pytest.approx(1 / 3) and feat.loc["Pune", "data_quality"] == "heuristic"
     assert feat.loc["Bengaluru", "disruption_score"] == 0 and feat.loc["Bengaluru", "events_30d"] == 0
+    assert (feat["headlines_checked"] > 0).all()
+    # the news window ends today, not on the synthetic OEM as-of date: 60 days later nothing is in the window
+    disruption_features(spark, silver, gold, date(2026, 11, 27), news_until=date(2027, 1, 26))
+    later = pd.read_parquet(gold / "gold_disruption_features").set_index("location")
+    assert (later["events_30d"] == 0).all() and (later["headlines_checked"] == 0).all()
+    assert str(later["as_of_date"].iloc[0]) == "2027-01-26"
+
+
+def test_news_window_ends_today_but_never_before_the_oem_date(monkeypatch):
+    from evsg.analytics.features import news_window_end
+    monkeypatch.delenv("EVSG_NEWS_AS_OF", raising=False)
+    assert news_window_end(date(2026, 11, 27), today=date(2026, 12, 7)) == date(2026, 12, 7)
+    assert news_window_end(date(2026, 11, 27), today=date(2026, 11, 1)) == date(2026, 11, 27)
+    monkeypatch.setenv("EVSG_NEWS_AS_OF", "2026-12-01")
+    assert news_window_end(date(2026, 11, 27)) == date(2026, 12, 1)
 
 
 def test_synthetic_generator_is_deterministic(tmp_path):
